@@ -15,6 +15,6 @@
     "drizzle-kit": "0.31.11"
   },
   "exports": {
-    "./report": "./src/report.ts"
+    "./wellbore": "./src/wellbore.ts"
   }
 }

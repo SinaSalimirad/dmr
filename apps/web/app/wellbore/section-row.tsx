@@ -1,3 +1,4 @@
+import { Tooltip } from "@base-ui/react/tooltip";
 import { WELLBORE_SECTION_TYPE } from "@dmr/constants";
 import { GripVertical } from "lucide-react";
 import { Reorder, useDragControls } from "motion/react";
@@ -10,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TableCell } from "@/components/ui/table";
+import type { WellboreForm } from "./use-wellbore-form";
 
 const sectionTypes = WELLBORE_SECTION_TYPE.map((value) => ({
   value,
@@ -30,26 +32,23 @@ export const planned = [
   ["section_td", "Section TD"],
 ] as const;
 const fields = [...actual, ...planned];
-export type Section = {
-  id: string;
-  section_type: (typeof WELLBORE_SECTION_TYPE)[number];
-} & Partial<Record<(typeof fields)[number][0], string | null>>;
-
 type Props = {
-  row: Section;
+  id: string;
   number: number;
+  index: number;
   selected: boolean;
   onSelect: () => void;
-  onChange: (row: Section) => void;
+  form: WellboreForm;
   onMove: (offset: number) => void;
 };
 
 export function SectionRow({
-  row,
+  id,
   number,
+  index,
   selected,
   onSelect,
-  onChange,
+  form,
   onMove,
 }: Props) {
   const controls = useDragControls();
@@ -57,7 +56,7 @@ export function SectionRow({
   return (
     <Reorder.Item
       as="tr"
-      value={row.id}
+      value={id}
       dragListener={false}
       dragControls={controls}
       whileDrag={{ zIndex: 10, boxShadow: "0 6px 16px #0f172a24" }}
@@ -95,61 +94,110 @@ export function SectionRow({
         </label>
       </TableCell>
       <TableCell className="p-0">
-        <Select
-          items={sectionTypes}
-          value={row.section_type}
-          onValueChange={(type) => {
-            if (type !== null) onChange({ ...row, section_type: type });
-          }}
-        >
-          <SelectTrigger
-            aria-label={`Section type ${number}`}
-            className="w-full min-w-0 rounded-none border-0 px-2 shadow-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset data-[size=default]:h-10 data-popup-open:ring-2 data-popup-open:ring-blue-600 data-popup-open:ring-inset"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent
-            side="bottom"
-            align="start"
-            alignItemWithTrigger={false}
-            className="bg-background text-foreground"
-          >
-            {sectionTypes.map(({ value, label }) => (
-              <SelectItem
-                key={value}
-                value={value}
-                className="data-highlighted:bg-muted"
+        <form.Field name={`sections[${index}].section_type`}>
+          {(field) => (
+            <Select
+              items={sectionTypes}
+              value={field.state.value}
+              onValueChange={(type) => {
+                if (type !== null) {
+                  field.handleChange(type);
+                  field.handleBlur();
+                }
+              }}
+            >
+              <SelectTrigger
+                aria-label={`Section type ${number}`}
+                aria-invalid={field.state.meta.errors.length > 0}
+                title={field.state.meta.errors[0]?.message}
+                className="aria-invalid:bg-destructive/10 aria-invalid:ring-2 aria-invalid:ring-inset aria-invalid:ring-destructive w-full min-w-0 rounded-none border-0 px-2 shadow-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset data-[size=default]:h-10 data-popup-open:ring-2 data-popup-open:ring-blue-600 data-popup-open:ring-inset"
               >
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent
+                side="bottom"
+                align="start"
+                alignItemWithTrigger={false}
+                className="bg-background text-foreground"
+              >
+                {sectionTypes.map(({ value, label }) => (
+                  <SelectItem
+                    key={value}
+                    value={value}
+                    className="data-highlighted:bg-muted"
+                  >
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </form.Field>
       </TableCell>
       {fields.map(([key, label]) => (
         <TableCell className="p-0" key={key}>
-          <input
-            aria-label={`${label} ${number}`}
-            value={row[key] ?? ""}
-            placeholder="—"
-            inputMode={key === "grade" ? "text" : "decimal"}
-            maxLength={key === "grade" ? 64 : undefined}
-            className="block h-10 w-full min-w-0 bg-transparent px-2 text-center tabular-nums outline-none focus:bg-background focus:ring-2 focus:ring-blue-600 focus:ring-inset"
-            onChange={(event) =>
-              onChange({ ...row, [key]: event.target.value || null })
-            }
-            onFocus={(event) => {
-              start.current = event.currentTarget.value;
-              event.currentTarget.select();
+          <form.Field name={`sections[${index}].${key}`}>
+            {(field) => {
+              const message = field.state.meta.errors[0]?.message;
+              const errorId = `error-${id}-${key}`;
+              return (
+                <>
+                  <Tooltip.Root disabled={!message}>
+                    <Tooltip.Trigger
+                      delay={150}
+                      render={
+                        <input
+                          aria-invalid={!!message}
+                          aria-describedby={message ? errorId : undefined}
+                          onBlur={field.handleBlur}
+                          aria-label={`${label} ${number}`}
+                          value={field.state.value ?? ""}
+                          placeholder="—"
+                          inputMode={
+                            key === "grade" ||
+                            key.includes("diameter") ||
+                            key.endsWith("_size")
+                              ? "text"
+                              : "decimal"
+                          }
+                          maxLength={key === "grade" ? 64 : undefined}
+                          className="block h-10 w-full min-w-0 bg-transparent px-2 text-center tabular-nums outline-none focus:bg-background focus:ring-2 focus:ring-blue-600 focus:ring-inset aria-invalid:bg-destructive/10 aria-invalid:focus:bg-destructive/10 aria-invalid:ring-2 aria-invalid:ring-inset aria-invalid:ring-destructive"
+                          onChange={(event) =>
+                            field.handleChange(event.target.value || null)
+                          }
+                          onFocus={(event) => {
+                            start.current = event.currentTarget.value;
+                            event.currentTarget.select();
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.nativeEvent.isComposing) return;
+                            if (event.key === "Escape")
+                              field.handleChange(start.current || null);
+                            if (event.key === "Enter" || event.key === "Escape")
+                              event.currentTarget.blur();
+                          }}
+                        />
+                      }
+                    />
+                    {message && (
+                      <Tooltip.Portal>
+                        <Tooltip.Positioner sideOffset={6} className="z-50">
+                          <Tooltip.Popup className="max-w-60 rounded-md bg-destructive px-3 py-2 text-xs text-white shadow-md">
+                            {message}
+                          </Tooltip.Popup>
+                        </Tooltip.Positioner>
+                      </Tooltip.Portal>
+                    )}
+                  </Tooltip.Root>
+                  {message && (
+                    <span id={errorId} className="sr-only">
+                      {message}
+                    </span>
+                  )}
+                </>
+              );
             }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === "Escape")
-                onChange({ ...row, [key]: start.current || null });
-              if (event.key === "Enter" || event.key === "Escape")
-                event.currentTarget.blur();
-            }}
-          />
+          </form.Field>
         </TableCell>
       ))}
     </Reorder.Item>

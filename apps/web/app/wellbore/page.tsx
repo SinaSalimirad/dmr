@@ -1,8 +1,16 @@
 "use client";
 
+import { useField, useStore } from "@tanstack/react-form";
+import { useQuery } from "@tanstack/react-query";
+import {
+  flexRender,
+  getCoreRowModel,
+  type RowSelectionState,
+  useReactTable,
+} from "@tanstack/react-table";
 import { Check, Layers, Plus, Trash2, Undo2 } from "lucide-react";
 import { Reorder } from "motion/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -12,80 +20,93 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { actual, planned, type Section, SectionRow } from "./section-row";
+import { localDraftQuery, sectionsQuery } from "./queries";
+import { actual, planned, SectionRow } from "./section-row";
+import { useWellboreForm } from "./use-wellbore-form";
 
-const storageKey = "dmr:wellbore:draft:v1";
+const columns = [
+  { id: "section_type" },
+  ...[...actual, ...planned].map(([key, title]) => ({
+    id: key,
+    header: title,
+  })),
+];
 
 export default function Wellbore() {
-  const [rows, setRows] = useState<Section[]>([]);
-  const [saved, setSaved] = useState<Section[]>([]);
-  const [selection, setSelection] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
-  const dirty = JSON.stringify(rows) !== JSON.stringify(saved);
-
-  useEffect(() => {
-    try {
-      const data = localStorage.getItem(storageKey);
-      const initial: Section[] = data ? JSON.parse(data) : [];
-      if (
-        !Array.isArray(initial) ||
-        initial.some((row) => !row?.id || !row.section_type)
-      )
-        throw new Error();
-      setRows(initial);
-      setSaved(initial);
-    } catch {
-      setError("Could not load the local draft.");
-    } finally {
-      setReady(true);
-    }
-  }, []);
-
-  function replace(next: Section[]) {
-    setRows(next);
-    setSelection([]);
-    setError("");
-  }
+  "use no memo";
+  const [selection, setSelection] = useState<RowSelectionState>({});
+  const localDraft = useQuery(localDraftQuery);
+  const saved = useQuery(sectionsQuery);
+  const { form, notice, discard, loadDraft } = useWellboreForm(() =>
+    setSelection({}),
+  );
+  const ready = saved.isSuccess;
+  const savedIds = new Set(saved.data?.map((row) => row.id));
+  const previous =
+    localDraft.data?.filter((row) => !savedIds.has(row.id)) ?? [];
+  const sections = useField({ form, name: "sections", mode: "array" });
+  const table = useReactTable({
+    data: sections.state.value,
+    columns,
+    getRowId: (section) => section.id,
+    getCoreRowModel: getCoreRowModel(),
+    state: { rowSelection: selection },
+    onRowSelectionChange: setSelection,
+  });
+  const rows = table.getRowModel().rows;
+  const count = table.getSelectedRowModel().rows.length;
+  const submitting = useStore(form.store, (state) => state.isSubmitting);
+  const dirty = rows.length > 0;
+  const errorCount = useStore(
+    form.store,
+    (state) =>
+      Object.values(state.fieldMeta).filter((meta) => meta?.errors.length)
+        .length,
+  );
 
   function addSection() {
-    const section: Section = {
+    sections.pushValue({
       id: crypto.randomUUID(),
       section_type: "conductor",
-    };
-    setRows((current) => [...current, section]);
+    });
   }
 
-  function save() {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(rows));
-      setSaved(rows);
-      replace(rows);
-    } catch {
-      setError("Could not save the draft in this browser.");
+  function deleteSelected() {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i].getIsSelected())
+        void form.removeFieldValue("sections", i, { dontValidate: true });
     }
+    setSelection({});
+    void form.validate("blur");
   }
 
-  function move(index: number, offset: number) {
-    const target = index + offset;
-    if (target < 0 || target >= rows.length) return;
-    const next = rows.slice();
-    next.splice(target, 0, ...next.splice(index, 1));
-    setRows(next);
+  function move(from: number, to: number) {
+    if (from < 0 || to < 0 || to >= rows.length || from === to) return;
+    sections.moveValue(from, to);
+    void form.validate("blur");
   }
-
-  const byId = new Map(rows.map((row) => [row.id, row]));
+  const ids = rows.map((row) => row.id);
   return (
     <section
+      id="wellbore-sections"
       aria-label="Wellbore"
       className="min-w-0 space-y-3 p-3 font-sans sm:p-6"
     >
+      {localDraft.isError && (
+        <p role="alert">Could not read the previous local draft.</p>
+      )}
+      {saved.isPending && <p>Loading sections…</p>}
+      {saved.isError && (
+        <Button variant="outline" onClick={() => void saved.refetch()}>
+          Retry loading sections
+        </Button>
+      )}
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="outline"
-            disabled={!ready}
+            disabled={!ready || submitting}
             onClick={addSection}
           >
             <Plus />
@@ -94,24 +115,39 @@ export default function Wellbore() {
           <Button
             size="sm"
             variant="destructive"
-            disabled={!selection.length}
-            onClick={() =>
-              replace(rows.filter((row) => !selection.includes(row.id)))
-            }
+            disabled={!count || submitting}
+            onClick={deleteSelected}
           >
             <Trash2 />
-            Delete{selection.length > 0 && ` (${selection.length})`}
+            Delete{count > 0 && ` (${count})`}
           </Button>
+          {ready && !dirty && previous.length > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => loadDraft(previous)}
+            >
+              Load local draft
+            </Button>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {errorCount > 0 && (
+            <span role="alert" className="text-sm text-destructive">
+              {errorCount} {errorCount === 1 ? "error" : "errors"}
+            </span>
+          )}
           <output className="mr-2 text-xs text-foreground/60">
-            {error || (dirty ? "Unsaved local draft" : "Local draft only")}
+            {submitting
+              ? "Saving…"
+              : notice ||
+                (dirty ? "Unsaved sections" : "Saved sections are read-only")}
           </output>
           <Button
             size="sm"
             variant="ghost"
-            disabled={!dirty}
-            onClick={() => replace(saved)}
+            disabled={!dirty || submitting}
+            onClick={discard}
           >
             <Undo2 />
             Discard
@@ -119,8 +155,8 @@ export default function Wellbore() {
           <Button
             size="sm"
             className="bg-blue-600 text-white hover:bg-blue-700"
-            disabled={!dirty}
-            onClick={save}
+            disabled={!ready || !dirty || submitting}
+            onClick={() => void form.handleSubmit()}
           >
             <Check />
             Save Changes
@@ -148,18 +184,12 @@ export default function Wellbore() {
                     aria-label="Select all sections"
                     className="size-4 align-middle accent-blue-600"
                     disabled={!rows.length}
-                    checked={!!rows.length && selection.length === rows.length}
+                    checked={table.getIsAllRowsSelected()}
                     ref={(node) => {
                       if (node)
-                        node.indeterminate =
-                          selection.length > 0 &&
-                          selection.length < rows.length;
+                        node.indeterminate = table.getIsSomeRowsSelected();
                     }}
-                    onChange={(event) =>
-                      setSelection(
-                        event.target.checked ? rows.map((row) => row.id) : [],
-                      )
-                    }
+                    onChange={table.getToggleAllRowsSelectedHandler()}
                   />
                   <span className="w-5 text-center">#</span>
                 </div>
@@ -181,53 +211,73 @@ export default function Wellbore() {
               </TableHead>
             </TableRow>
             <TableRow>
-              {[...actual, ...planned].map(([key, title]) => (
-                <TableHead key={key} className="h-9 text-center">
-                  {title}
-                </TableHead>
-              ))}
+              {table
+                .getFlatHeaders()
+                .slice(1)
+                .map((header) => (
+                  <TableHead key={header.id} className="h-9 text-center">
+                    {flexRender(
+                      header.column.columnDef.header,
+                      header.getContext(),
+                    )}
+                  </TableHead>
+                ))}
             </TableRow>
           </TableHeader>
+          <tbody>
+            {saved.data?.map((row, index) => (
+              <tr
+                key={row.id}
+                className="border-border bg-muted/20 last:[&>td]:border-b"
+              >
+                <td
+                  className="text-center text-foreground/50"
+                  aria-label="Saved"
+                >
+                  ✓
+                </td>
+                <td className="h-10 text-center tabular-nums">{index + 1}</td>
+                <td className="px-2 capitalize">
+                  {row.section_type.replaceAll("_", " ")}
+                </td>
+                {[...actual, ...planned].map(([key]) => (
+                  <td
+                    key={key}
+                    className="truncate px-2 text-center tabular-nums"
+                    title={String(row[key] ?? "")}
+                  >
+                    {row[key] ?? "—"}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
           <Reorder.Group
             as="tbody"
             axis="y"
-            values={[...byId.keys()]}
-            onReorder={(ids) => {
-              const ordered = ids.flatMap((id) => byId.get(id) ?? []);
-              if (ordered.length === rows.length) setRows(ordered);
+            inert={submitting || undefined}
+            values={ids}
+            onReorder={(next) => {
+              // Motion swaps adjacent rows each time the handle crosses a midpoint.
+              const from = ids.findIndex((id, index) => id !== next[index]);
+              if (from >= 0) move(from, next.indexOf(ids[from]));
             }}
           >
             {rows.map((row, index) => (
               <SectionRow
                 key={row.id}
-                row={row}
-                number={index + 1}
-                selected={selection.includes(row.id)}
-                onSelect={() =>
-                  setSelection(
-                    selection.includes(row.id)
-                      ? selection.filter((id) => id !== row.id)
-                      : [...selection, row.id],
-                  )
-                }
-                onChange={(updated) =>
-                  setRows(
-                    rows.map((item) =>
-                      item.id === updated.id ? updated : item,
-                    ),
-                  )
-                }
-                onMove={(offset) => move(index, offset)}
+                id={row.id}
+                index={index}
+                number={(saved.data?.length ?? 0) + index + 1}
+                selected={row.getIsSelected()}
+                onSelect={() => row.toggleSelected()}
+                form={form}
+                onMove={(offset) => move(index, index + offset)}
               />
             ))}
           </Reorder.Group>
         </Table>
-        {!ready && (
-          <p className="py-12 text-center text-sm text-foreground/60">
-            Loading…
-          </p>
-        )}
-        {ready && !rows.length && (
+        {ready && !saved.data?.length && !rows.length && (
           <Empty className="px-4 py-12">
             <EmptyHeader>
               <EmptyMedia

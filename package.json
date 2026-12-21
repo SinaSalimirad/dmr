@@ -7,6 +7,7 @@
     "packages/*"
   ],
   "scripts": {
+    "seed:wellbore": "bun --env-file=apps/api/.env packages/db/src/seed-wellbore.ts",
     "dev": "bun run --parallel --filter \"@dmr/*\" dev",
     "dev:web": "bun run --filter @dmr/web dev",
     "dev:api": "bun run --filter @dmr/api dev",

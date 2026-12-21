@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "elysia": "^1.4.34",
+    "@dmr/validations": "workspace:*",
     "@dmr/db": "workspace:*"
   },
   "exports": {

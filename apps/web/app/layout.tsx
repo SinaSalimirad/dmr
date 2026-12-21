@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { QueryProvider } from "./query-provider";
 import "@/styles/globals.css";
 import { Bell, Info, Settings } from "lucide-react";
 import { AccountMenu } from "@/components/common/account-menu";
@@ -53,7 +54,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
         <Ribbon />
 
-        <main>{children}</main>
+        <QueryProvider>
+          <main>{children}</main>
+        </QueryProvider>
       </body>
     </html>
   );
