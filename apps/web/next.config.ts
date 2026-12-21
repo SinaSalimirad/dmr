@@ -6,6 +6,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  agentRules: false,
+
+  experimental: {
+    agentUpgrade: false,
+    agentFeedback: false,
+  },
+
   turbopack: {
     rules: {
       "*.css": {

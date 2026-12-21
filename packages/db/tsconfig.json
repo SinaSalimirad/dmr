@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": { "@/dmr/constants": ["../constants/src/index.ts"] }
+  },
+  "include": ["src/**/*.ts", "drizzle.config.ts"]
+}
