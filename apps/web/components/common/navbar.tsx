@@ -1,5 +1,5 @@
 import { Bell, Info, Settings } from "lucide-react";
-import { AccountMenu } from "@/components/account-menu";
+import { AccountMenu } from "@/components/common/account-menu";
 import { Button } from "@/components/ui/button";
 
 export function Navbar() {

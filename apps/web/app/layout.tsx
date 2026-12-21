@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@/styles/globals.css";
+import { Bell, Info, Settings } from "lucide-react";
+import { AccountMenu } from "@/components/common/account-menu";
+import { Ribbon } from "@/components/common/ribbon";
+import { Button } from "@/components/ui/button";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,7 +27,34 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <nav
+          aria-label="Main"
+          className="flex min-h-14 items-center justify-between gap-2 border-foreground/10 border-b bg-background px-3 py-2 font-sans text-foreground sm:min-h-16 sm:px-6"
+        >
+          <h1 className="text-sm font-semibold tracking-tight sm:text-lg">
+            Daily Mud Report
+          </h1>
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <Button variant="ghost" size="icon" aria-label="Notifications">
+              <Bell className="size-4.5" />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Information">
+              <Info className="size-4.5" />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Settings">
+              <Settings className="size-4.5" />
+            </Button>
+            <div className="ml-1 border-border border-l pl-2 sm:ml-3 sm:pl-4">
+              <AccountMenu />
+            </div>
+          </div>
+        </nav>
+
+        <Ribbon />
+
+        <main>{children}</main>
+      </body>
     </html>
   );
 }

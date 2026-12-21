@@ -11,12 +11,16 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@animate-ui/react": "^2.5.1",
     "@base-ui/react": "^1.10.0",
+    "@dmr/constants": "workspace:*",
     "@elysiajs/eden": "^1.4.9",
+    "@tanstack/react-table": "8.21.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
     "lucide-react": "^0.577.0",
+    "motion": "^15.0.3",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

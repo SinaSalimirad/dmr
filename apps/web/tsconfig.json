@@ -19,6 +19,7 @@
       }
     ],
     "paths": {
+      "@/dmr/constants": ["../../packages/constants/src/index.ts"],
       "@/*": ["./*"]
     }
   },
