@@ -1,4 +1,5 @@
-import { Bell, Info, Settings, UserRound } from "lucide-react";
+import { Bell, Info, Settings } from "lucide-react";
+import { AccountMenu } from "@/components/account-menu";
 import { Button } from "@/components/ui/button";
 
 export function Navbar() {
@@ -21,9 +22,7 @@ export function Navbar() {
           <Settings className="size-4.5" />
         </Button>
         <div className="ml-1 border-border border-l pl-2 sm:ml-3 sm:pl-4">
-          <span className="grid size-8 place-items-center rounded-full bg-muted sm:size-9">
-            <UserRound aria-hidden="true" className="size-4.5" />
-          </span>
+          <AccountMenu />
         </div>
       </div>
     </nav>
