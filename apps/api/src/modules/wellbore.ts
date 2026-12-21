@@ -1,6 +1,14 @@
-import { insertSections, listSections, seedWellId } from "@dmr/db/wellbore";
 import {
+  changeSections,
+  insertSections,
+  listSections,
+  SectionConflict,
+  seedWellId,
+} from "@dmr/db/wellbore";
+import {
+  changeSectionsSchema,
   createSectionsSchema,
+  deleteSectionsSchema,
   wellboreSchema,
   wellboreValidationError,
 } from "@dmr/validations/wellbore";
@@ -15,6 +23,8 @@ export const wellbore = new Elysia({ prefix: "/api" })
       });
     if (code === "PARSE")
       return status(400, { message: "Invalid request body." });
+    if (error instanceof SectionConflict)
+      return status(409, { message: "Section changed or no longer exists." });
     if (code !== "UNKNOWN") return;
     const cause = error.cause;
     if (cause instanceof Error && "code" in cause) {
@@ -45,6 +55,15 @@ export const wellbore = new Elysia({ prefix: "/api" })
       return status(201, await insertSections(rows));
     },
     { body: createSectionsSchema },
+  )
+  .patch("/wellbore", ({ body }) => changeSections(seedWellId, body), {
+    body: changeSectionsSchema,
+  })
+  .delete(
+    "/wellbore",
+    ({ body }) =>
+      changeSections(seedWellId, { sections: [], deleted: body.deleted }),
+    { body: deleteSectionsSchema },
   )
   .post("/wellbore/validate", () => ({ valid: true as const }), {
     body: wellboreSchema,

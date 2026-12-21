@@ -37,11 +37,12 @@ export default function Wellbore() {
   const [selection, setSelection] = useState<RowSelectionState>({});
   const localDraft = useQuery(localDraftQuery);
   const saved = useQuery(sectionsQuery);
-  const { form, notice, discard, loadDraft } = useWellboreForm(() =>
-    setSelection({}),
+  const { form, notice, discard, loadDraft, baseline } = useWellboreForm(
+    saved.data,
+    () => setSelection({}),
   );
-  const ready = saved.isSuccess;
-  const savedIds = new Set(saved.data?.map((row) => row.id));
+  const ready = !!saved.data;
+  const savedIds = new Set(baseline.sections.map((row) => row.id));
   const previous =
     localDraft.data?.filter((row) => !savedIds.has(row.id)) ?? [];
   const sections = useField({ form, name: "sections", mode: "array" });
@@ -56,7 +57,10 @@ export default function Wellbore() {
   const rows = table.getRowModel().rows;
   const count = table.getSelectedRowModel().rows.length;
   const submitting = useStore(form.store, (state) => state.isSubmitting);
-  const dirty = rows.length > 0;
+  const dirty = useStore(form.store, (state) => !state.isDefaultValue);
+  const pendingDeletes = baseline.sections.filter(
+    (row) => !table.getRowModel().rowsById[row.id],
+  ).length;
   const errorCount = useStore(
     form.store,
     (state) =>
@@ -141,7 +145,11 @@ export default function Wellbore() {
             {submitting
               ? "Saving…"
               : notice ||
-                (dirty ? "Unsaved sections" : "Saved sections are read-only")}
+                (pendingDeletes
+                  ? `${pendingDeletes} pending deletion`
+                  : dirty
+                    ? "Unsaved changes"
+                    : "Edit cells directly")}
           </output>
           <Button
             size="sm"
@@ -224,34 +232,6 @@ export default function Wellbore() {
                 ))}
             </TableRow>
           </TableHeader>
-          <tbody>
-            {saved.data?.map((row, index) => (
-              <tr
-                key={row.id}
-                className="border-border bg-muted/20 last:[&>td]:border-b"
-              >
-                <td
-                  className="text-center text-foreground/50"
-                  aria-label="Saved"
-                >
-                  ✓
-                </td>
-                <td className="h-10 text-center tabular-nums">{index + 1}</td>
-                <td className="px-2 capitalize">
-                  {row.section_type.replaceAll("_", " ")}
-                </td>
-                {[...actual, ...planned].map(([key]) => (
-                  <td
-                    key={key}
-                    className="truncate px-2 text-center tabular-nums"
-                    title={String(row[key] ?? "")}
-                  >
-                    {row[key] ?? "—"}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
           <Reorder.Group
             as="tbody"
             axis="y"
@@ -268,7 +248,7 @@ export default function Wellbore() {
                 key={row.id}
                 id={row.id}
                 index={index}
-                number={(saved.data?.length ?? 0) + index + 1}
+                number={index + 1}
                 selected={row.getIsSelected()}
                 onSelect={() => row.toggleSelected()}
                 form={form}
@@ -277,7 +257,7 @@ export default function Wellbore() {
             ))}
           </Reorder.Group>
         </Table>
-        {ready && !saved.data?.length && !rows.length && (
+        {ready && !rows.length && (
           <Empty className="px-4 py-12">
             <EmptyHeader>
               <EmptyMedia
@@ -288,12 +268,15 @@ export default function Wellbore() {
               </EmptyMedia>
               <EmptyTitle>No wellbore sections</EmptyTitle>
               <EmptyDescription className="text-foreground/60">
-                Add your first section to define the wellbore geometry.
+                {pendingDeletes
+                  ? "Save changes to delete the selected sections, or discard to restore them."
+                  : "Add your first section to define the wellbore geometry."}
               </EmptyDescription>
             </EmptyHeader>
             <Button
               size="sm"
               className="bg-blue-600 text-white hover:bg-blue-700"
+              disabled={submitting}
               onClick={addSection}
             >
               <Plus /> Add Section

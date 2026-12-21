@@ -1,13 +1,14 @@
 import { type Section, wellboreSchema } from "@dmr/validations/wellbore";
 import { useForm } from "@tanstack/react-form";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  DuplicateSectionError,
+  type SavedSections,
+  SectionConflictError,
   SectionValidationError,
-  useCreateSections,
+  useSaveSections,
 } from "./queries";
 
-const defaults: { sections: Section[] } = { sections: [] };
+const empty: SavedSections = { sections: [], versions: {} };
 
 function focusFirstError() {
   requestAnimationFrame(() =>
@@ -17,30 +18,37 @@ function focusFirstError() {
   );
 }
 
-export function useWellboreForm(onReset: () => void) {
+export function useWellboreForm(
+  saved: SavedSections | undefined,
+  onReset: () => void,
+) {
   const [notice, setNotice] = useState("");
-  const create = useCreateSections();
+  const save = useSaveSections();
+  const [baseline, setBaseline] = useState(saved ?? empty);
   const form = useForm({
-    defaultValues: defaults,
+    defaultValues: { sections: baseline.sections },
     listeners: { onChange: () => setNotice("") },
     validators: { onBlur: wellboreSchema },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value, formApi }) => {
-      if (!value.sections.length) return;
       setNotice("");
       try {
-        await create.mutateAsync(value.sections);
-        formApi.reset();
+        const next = await save.mutateAsync({
+          before: baseline,
+          rows: value.sections,
+        });
+        setBaseline(next);
+        formApi.reset({ sections: next.sections });
         onReset();
         setNotice("Sections saved.");
       } catch (error) {
-        if (error instanceof DuplicateSectionError) {
+        if (error instanceof SectionConflictError) {
           setNotice(error.message);
           return;
         }
         if (!(error instanceof SectionValidationError)) {
           setNotice(
-            "Save failed. Your new sections are still here. Check the connection and saved rows.",
+            "Save failed. Your changes are still here. Check the connection and saved rows.",
           );
           return;
         }
@@ -65,15 +73,29 @@ export function useWellboreForm(onReset: () => void) {
     },
   });
 
+  useEffect(() => {
+    if (
+      saved &&
+      saved !== baseline &&
+      form.state.isDefaultValue &&
+      !form.state.isSubmitting
+    ) {
+      setBaseline(saved);
+      form.reset({ sections: saved.sections });
+    }
+  }, [saved, baseline, form]);
+
   function loadDraft(rows: Section[]) {
-    form.setFieldValue("sections", rows);
+    form.setFieldValue("sections", [...baseline.sections, ...rows]);
     void form.validate("blur");
   }
   function discard() {
-    form.reset();
+    const latest = saved ?? baseline;
+    setBaseline(latest);
+    form.reset({ sections: latest.sections });
     setNotice("");
     onReset();
   }
-  return { form, notice, discard, loadDraft };
+  return { form, notice, discard, loadDraft, baseline };
 }
 export type WellboreForm = ReturnType<typeof useWellboreForm>["form"];

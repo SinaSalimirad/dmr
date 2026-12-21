@@ -96,3 +96,28 @@ export const createSectionsSchema = z.strictObject({
     .min(1)
     .refine(uniqueIds, "Duplicate section IDs."),
 });
+
+const revision = z.number().int().nonnegative().max(8640000000000000);
+const deletedSection = z.strictObject({ id: z.uuid(), version: revision });
+export const deleteSectionsSchema = z.strictObject({
+  deleted: z
+    .array(deletedSection)
+    .min(1)
+    .refine(uniqueIds, "Duplicate section IDs."),
+});
+
+export const changeSectionsSchema = z
+  .strictObject({
+    sections: z.array(
+      wellbore.safeExtend({ id: z.uuid(), version: revision.optional() }),
+    ),
+    deleted: z.array(deletedSection),
+  })
+  .refine(
+    ({ sections, deleted }) => uniqueIds([...sections, ...deleted]),
+    "A section can only be changed once.",
+  )
+  .refine(
+    ({ sections, deleted }) => sections.length + deleted.length > 0,
+    "No changes supplied.",
+  );
