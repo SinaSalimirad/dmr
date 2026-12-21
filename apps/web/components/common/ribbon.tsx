@@ -35,11 +35,11 @@ export function Ribbon() {
       aria-label="Ribbon"
       className="min-w-0 border-b border-[#dfe7f3] bg-white font-sans text-[#101932] dark:border-slate-700 dark:bg-background dark:text-foreground"
     >
-      <div className="flex h-[35px] items-stretch justify-between">
+      <div className="flex h-8.75 items-stretch justify-between">
         <Tabs.List
           activateOnFocus
           aria-label="Ribbon tabs"
-          className="relative flex overflow-x-auto px-3 [scrollbar-width:none]"
+          className="relative flex overflow-x-auto px-3 scrollbar-none"
         >
           {tabs.map((tab) => (
             <Tabs.Tab
@@ -51,7 +51,7 @@ export function Ribbon() {
               {tab}
             </Tabs.Tab>
           ))}
-          <Tabs.Indicator className="pointer-events-none absolute bottom-0 left-3 h-[3px] w-[calc(var(--active-tab-width)-1.5rem)] translate-x-[var(--active-tab-left)] rounded-t-full bg-[#0054db] transition-[translate,width] duration-200 ease-out motion-reduce:transition-none dark:bg-blue-400" />
+          <Tabs.Indicator className="pointer-events-none absolute bottom-0 left-3 h-0.75 w-[calc(var(--active-tab-width)-1.5rem)] translate-x-(--active-tab-left) rounded-t-full bg-[#0054db] transition-[translate,width] duration-200 ease-out motion-reduce:transition-none dark:bg-blue-400" />
         </Tabs.List>
         <div className="flex shrink-0 items-center gap-2 pr-3 pl-1">
           <DropdownMenu>
@@ -88,7 +88,7 @@ export function Ribbon() {
             aria-expanded={!collapsed}
             aria-controls="ribbon-tools"
             onClick={() => setCollapsed(!collapsed)}
-            className="grid size-[22px] cursor-pointer place-items-center rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-muted"
+            className="grid size-5.5 cursor-pointer place-items-center rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-muted"
           >
             <ChevronUp
               size={12}
@@ -106,16 +106,16 @@ export function Ribbon() {
           <Tabs.Panel
             key={tab}
             value={tab}
-            className={cn("px-4 py-2", compact ? "min-h-12" : "min-h-[95px]")}
+            className={cn("px-4 py-2", compact ? "min-h-12" : "min-h-23.75")}
           >
             {tab === "Geometry" && (
               <div className="w-fit">
                 <Link
-                  href="/?view=wellbore"
+                  href="/wellbore"
                   scroll={false}
                   className={cn(
                     "flex items-center justify-center gap-1 rounded text-xs font-medium hover:bg-blue-50 dark:hover:bg-muted",
-                    compact ? "h-8 px-3" : "h-14 w-[86px] flex-col",
+                    compact ? "h-8 px-3" : "h-14 w-21.5 flex-col",
                   )}
                 >
                   <PanelLeft
@@ -127,7 +127,7 @@ export function Ribbon() {
                   Wellbore
                 </Link>
                 {!compact && (
-                  <div className="mt-2 text-center text-[11px] leading-[15px] text-[#52698d] dark:text-slate-400">
+                  <div className="mt-2 text-center text-[11px] leading-3.75 text-[#52698d] dark:text-slate-400">
                     Wellbores
                   </div>
                 )}
