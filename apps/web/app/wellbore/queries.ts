@@ -114,6 +114,7 @@ export function useSaveSections() {
     onSuccess: async (saved) => {
       await client.cancelQueries({ queryKey: sectionsQuery.queryKey });
       client.setQueryData(sectionsQuery.queryKey, saved);
+      await client.invalidateQueries({ queryKey: ["hydraulics"] });
     },
   });
 }

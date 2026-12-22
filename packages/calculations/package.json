@@ -1,0 +1,15 @@
+{
+  "name": "@dmr/calculations",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@dmr/constants": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

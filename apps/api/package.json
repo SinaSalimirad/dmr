@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@dmr/calculations": "workspace:*",
     "@dmr/db": "workspace:*",
     "@dmr/validations": "workspace:*",
     "drizzle-orm": "0.45.4",

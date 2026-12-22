@@ -1,5 +1,6 @@
 export * from "./bha.schema";
 export * from "./bha-component.schema";
+export * from "./hydraulics.schema";
 export * from "./mud-pit.schema";
 export * from "./mud-pit-snapshot.schema";
 export * from "./mud-system.schema";

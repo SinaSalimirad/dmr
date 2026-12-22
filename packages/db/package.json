@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun --env-file=../../.env --preload ./src/cli-env.ts src/migrate.ts",
+    "db:seed": "bun --env-file=../../.env --preload ./src/cli-env.ts seed/hydraulics.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

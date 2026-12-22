@@ -1,7 +1,9 @@
 "use client";
+import { calculateReport, pitTotals, tank } from "@dmr/calculations";
 import type { MudChange } from "@dmr/validations/mud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,25 +15,19 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api } from "@/utils/api";
-import { circulation, tank } from "./calculations";
+import { useEquipment, useReportDate } from "../hydraulics/data";
 
+import { moveVertically } from "../hydraulics/grid";
 import { load } from "./queries";
-import type { Data, Reading } from "./type/mud";
+import type { Data } from "./type/mud";
 
 const field =
   "h-9 w-full min-w-20 rounded border bg-background px-2 text-sm tabular-nums focus:border-blue-500";
 const fmt = (n: number | null, d = 2) =>
   n === null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
 const optional = (v: string) => (v === "" ? null : Number(v));
-function today() {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
-}
 export default function Page() {
-  const [date, setDate] = useState("");
-  useEffect(() => setDate(today()), []);
+  const [date, setDate] = useReportDate();
   const query = useQuery({
     queryKey: ["mud", date],
     queryFn: () => load(date),
@@ -78,6 +74,7 @@ function Editor({
           id: p.id,
           name: r?.pit_name ?? p.name,
           capacity: r?.pit_capacity ?? p.capacity,
+          in_loop: r?.in_loop ?? null,
           status: r?.status ?? "active",
           volume: String(r?.volume ?? ""),
           weight: String(r?.mud_weight ?? ""),
@@ -86,11 +83,7 @@ function Editor({
         };
       }),
   );
-  const [inputs, setInputs] = useState({
-    annular_bbl: "",
-    internal_bbl: "",
-    flow_gpm: "",
-  });
+  const hydraulic = useEquipment(data.date);
   const mutation = useMutation({
     mutationFn: async (change: MudChange) => {
       const result = await api.mud.patch({
@@ -112,6 +105,7 @@ function Editor({
       mark(false);
       edit("");
       client.setQueryData(["mud", data.date], next);
+      client.invalidateQueries({ queryKey: ["hydraulics", data.date] });
     },
   });
   useEffect(() => {
@@ -127,10 +121,12 @@ function Editor({
     "Pit",
     "Capacity (bbl)",
     "Status",
+    "On loop",
     "Volume (bbl)",
     "MW (pcf)",
     "Mud system",
     "Fill",
+    "Free (bbl)",
     "Mass (t)",
   ].map((header) => ({ id: header, header }));
   const grid = useReactTable({
@@ -144,26 +140,27 @@ function Editor({
     rows.every(
       (r) => r.volume !== "" && +r.volume >= 0 && +r.volume <= r.capacity,
     );
-  const total = (status: Reading["status"]) =>
-    complete
-      ? rows.reduce((s, r) => s + (r.status === status ? +r.volume : 0), 0)
-      : null;
-  const active = total("active");
-  const values = {
-    annular_bbl: optional(inputs.annular_bbl),
-    internal_bbl: optional(inputs.internal_bbl),
-    flow_gpm: optional(inputs.flow_gpm),
-  };
-  const result = circulation(
-    active,
-    values.annular_bbl !== null && values.annular_bbl >= 0
-      ? values.annular_bbl
-      : null,
-    values.internal_bbl !== null && values.internal_bbl >= 0
-      ? values.internal_bbl
-      : null,
-    values.flow_gpm,
-  );
+
+  const observations = rows.map((r) => ({
+    status: r.status,
+    pit_capacity: r.capacity,
+    mud_weight: optional(r.weight),
+    in_loop: r.in_loop,
+    volume: optional(r.volume),
+  }));
+  const valid =
+    complete &&
+    observations.every(
+      (r) =>
+        r.mud_weight === null ||
+        (Number.isFinite(r.mud_weight) && r.mud_weight > 0),
+    );
+  const totals = valid ? pitTotals(observations) : null;
+  const snapshot =
+    hydraulic.isError || hydraulic.isFetching ? null : hydraulic.data?.snapshot;
+  const preview =
+    snapshot && valid ? calculateReport(snapshot, observations) : null;
+  const result = preview?.tct ?? { volume: null, minutes: null };
   const missing = data.pits.filter((p) => !rows.some((r) => r.id === p.id));
   const system = data.systems.find((s) => s.id === editing);
   const pit = data.pits.find((p) => p.id === editing);
@@ -305,8 +302,8 @@ function Editor({
       <fieldset disabled={!!editing} className="min-w-0 space-y-4">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {[
-            ["Active", fmt(active), "bbl"],
-            ["Reserve", fmt(total("reserve")), "bbl"],
+            ["Active", fmt(totals?.active ?? null), "bbl"],
+            ["Reserve", fmt(totals?.reserve ?? null), "bbl"],
             ["Circulating volume", fmt(result.volume), "bbl"],
             ["TCT", fmt(result.minutes), "min"],
           ].map(([label, value, unit]) => (
@@ -331,6 +328,7 @@ function Editor({
                 .map((r) => ({
                   mud_pit_id: r.id,
                   status: r.status,
+                  in_loop: r.in_loop,
                   volume: +r.volume,
                   mud_weight: optional(r.weight),
                   mud_system_id: r.system || null,
@@ -352,6 +350,7 @@ function Editor({
                     capacity: p.capacity,
                     volume: "",
                     weight: "",
+                    in_loop: null,
                     status: "active",
                     system: "",
                     old: undefined,
@@ -364,7 +363,7 @@ function Editor({
             </Button>
           ))}
           <div className="overflow-x-auto rounded-lg border">
-            <Table>
+            <Table onKeyDown={moveVertically}>
               <TableHeader>
                 <TableRow>
                   {grid.getAllColumns().map((c) => (
@@ -380,7 +379,13 @@ function Editor({
                       prev.map((x, i) => (i === index ? { ...x, ...v } : x)),
                     );
                   };
-                  const stats = tank(+r.volume, r.capacity, optional(r.weight));
+                  const stats =
+                    r.volume !== "" &&
+                    +r.volume >= 0 &&
+                    +r.volume <= r.capacity &&
+                    (!r.weight || (+r.weight > 0 && Number.isFinite(+r.weight)))
+                      ? tank(+r.volume, r.capacity, optional(r.weight))
+                      : null;
                   return (
                     <TableRow key={r.id}>
                       <TableCell>{r.name}</TableCell>
@@ -403,6 +408,26 @@ function Editor({
                           <option value="active">Active</option>
                           <option value="reserve">Reserve</option>
                           <option value="not_mud">Not mud</option>
+                        </select>
+                      </TableCell>
+                      <TableCell>
+                        <select
+                          className={field}
+                          aria-label={`${r.name} loop`}
+                          disabled={r.status !== "active"}
+                          value={r.in_loop === null ? "" : String(r.in_loop)}
+                          onChange={(e) =>
+                            patch({
+                              in_loop:
+                                e.target.value === ""
+                                  ? null
+                                  : e.target.value === "true",
+                            })
+                          }
+                        >
+                          <option value="">Unknown</option>
+                          <option value="true">Yes</option>
+                          <option value="false">No</option>
                         </select>
                       </TableCell>
                       <TableCell>
@@ -448,10 +473,11 @@ function Editor({
                         </select>
                       </TableCell>
                       <TableCell>
-                        {r.volume === "" ? "—" : `${fmt(stats.fill)}%`}
+                        {!stats ? "—" : `${fmt(stats.fill)}%`}
                       </TableCell>
+                      <TableCell>{fmt(stats?.free ?? null)}</TableCell>
                       <TableCell>
-                        {r.volume === "" ? "—" : fmt(stats.tonnes, 3)}
+                        {!stats ? "—" : fmt(stats.tonnes, 3)}
                       </TableCell>
                     </TableRow>
                   );
@@ -467,7 +493,7 @@ function Editor({
           )}
           <div className="flex flex-wrap gap-5 text-sm text-muted-foreground">
             {" "}
-            <span>Not mud · {fmt(total("not_mud"))} bbl</span>
+            <span>Not mud · {fmt(totals?.other ?? null)} bbl</span>
             <span>
               Surface total ·{" "}
               {fmt(
@@ -480,7 +506,7 @@ function Editor({
             <span>
               Total mass ·{" "}
               {fmt(
-                complete && rows.every((r) => !+r.volume || r.weight)
+                valid && rows.every((r) => !+r.volume || r.weight)
                   ? rows.reduce(
                       (sum, r) =>
                         sum +
@@ -505,34 +531,22 @@ function Editor({
             </Button>
           </div>
         </form>
-        <h2 className="font-medium">
-          TCT preview · temporary values, cleared on save or reload
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {(["annular_bbl", "internal_bbl", "flow_gpm"] as const).map(
-            (key, i) => (
-              <label className="text-sm" key={key}>
-                {
-                  [
-                    "Annular volume (bbl)",
-                    "Internal string (bbl)",
-                    "Flow rate (gpm)",
-                  ][i]
-                }
-                <input
-                  className={field}
-                  type="number"
-                  min="0"
-                  step=".0001"
-                  value={inputs[key]}
-                  onChange={(e) => {
-                    setInputs({ ...inputs, [key]: e.target.value });
-                  }}
-                />
-              </label>
-            ),
-          )}
-        </div>
+
+        <p className="text-sm">
+          {dirty ? "Unsaved preview · " : ""}DMR TCT includes active pits on
+          this loop ({fmt(totals?.loop ?? null)} bbl), internal and annular
+          volumes.{" "}
+          <Link className="underline" href="/hydraulics">
+            Hydraulics
+          </Link>
+        </p>
+        {hydraulic.error && <p role="alert">{hydraulic.error.message}</p>}
+        {hydraulic.data && !hydraulic.data.snapshot && (
+          <p>Initialize this date in Hydraulics.</p>
+        )}
+        {preview?.issues.map((v) => (
+          <p key={v.field + v.message}>{v.message}</p>
+        ))}
         <details>
           <summary className="cursor-pointer font-medium">
             Manage pits and mud systems

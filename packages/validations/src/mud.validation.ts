@@ -30,6 +30,7 @@ export const mudChange = z.discriminatedUnion("action", [
         z.strictObject({
           mud_pit_id: id,
           status: z.enum(["active", "reserve", "not_mud"]),
+          in_loop: z.boolean().nullable().optional(),
           volume: amount,
           mud_weight: amount.refine((x) => x > 0 && x < 1000).nullable(),
           mud_system_id: id.nullable(),

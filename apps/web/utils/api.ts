@@ -6,4 +6,4 @@ const origin =
     ? (process.env.API_ORIGIN ?? "http://127.0.0.1:4000")
     : window.location.origin;
 
-export const api = treaty<App>(origin).api;
+export const api = treaty<App>(origin, { parseDate: false }).api;

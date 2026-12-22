@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   numeric,
@@ -39,6 +40,7 @@ export const mudPitSnapshot = pgTable(
     report_date: date().notNull(),
 
     status: mudPitStatus("status").notNull(),
+    in_loop: boolean(),
 
     volume: numeric({
       precision: 10,

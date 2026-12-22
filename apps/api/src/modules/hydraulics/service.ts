@@ -1,0 +1,93 @@
+import {
+  calculateReport,
+  emptyOperating,
+  validateBha,
+  validateOperating,
+  validatePump,
+} from "@dmr/calculations";
+import { seedWellId as id } from "@dmr/db/seed/well";
+import { sha256 } from "../../utils/crypto";
+import * as repo from "./repository";
+import {
+  type HydraulicRequest,
+  InvalidInputs,
+  RevisionConflict,
+} from "./types";
+
+function valid<T>(result: { value: T | null; errors: Record<string, string> }) {
+  if (!result.value)
+    throw new InvalidInputs(Object.entries(result.errors).flat().join(" "));
+  return result.value;
+}
+export function workspace(date: string, request?: HydraulicRequest) {
+  return repo.transaction(async (tx) => {
+    const well = await repo.lockWell(tx, id, !!request);
+    if (!well) throw new InvalidInputs("Well not found.");
+    const { rows } = await repo.readMud(tx, id, date);
+    const geometry = await repo.geometry(tx, id);
+    const current = await repo.inputs(tx, id, date);
+    const revisionOf = (inputs: typeof current) =>
+      sha256(JSON.stringify([id, date, inputs, geometry, rows]));
+    let inputs = current;
+    if (request) {
+      if (request.revision !== revisionOf(current))
+        throw new RevisionConflict();
+      const c = request.change;
+      if (c.area === "initialize") {
+        if (current) throw new RevisionConflict();
+        inputs = c.source
+          ? await repo.inputs(tx, id, c.source)
+          : {
+              sections: geometry,
+              bha: [],
+              pumps: [],
+              operating: emptyOperating,
+            };
+        if (!inputs)
+          throw new InvalidInputs("Source date has no hydraulic inputs.");
+      } else {
+        if (!current) throw new InvalidInputs("Initialize this date first.");
+        switch (c.area) {
+          case "geometry":
+            inputs = { ...current, sections: geometry };
+            break;
+          case "bha":
+            inputs = {
+              ...current,
+              bha: c.rows.map((r) => valid(validateBha(r))),
+            };
+            break;
+          case "pumps":
+            inputs = {
+              ...current,
+              pumps: c.rows.map((r) => valid(validatePump(r))),
+            };
+            break;
+          case "operating":
+            if (c.priorities.length !== current.sections.length)
+              throw new InvalidInputs("Check section priorities.");
+            inputs = {
+              ...current,
+              operating: valid(validateOperating(c.value)),
+              sections: current.sections.map((s, i) => ({
+                ...s,
+                priority: c.priorities[i],
+              })),
+            };
+        }
+      }
+      await repo.save(tx, id, date, inputs);
+      inputs = await repo.inputs(tx, id, date);
+    }
+    const revision = revisionOf(inputs);
+    const snapshot = inputs ? { ...inputs, revision } : null;
+    return {
+      well: well.name,
+      date,
+      revision,
+      snapshot,
+      rows,
+      report: snapshot ? calculateReport(snapshot, rows) : null,
+    };
+  });
+}

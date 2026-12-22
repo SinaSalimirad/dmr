@@ -11,6 +11,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@dmr/calculations": "workspace:*",
     "@animate-ui/react": "^2.5.1",
     "@base-ui/react": "^1.10.0",
     "@dmr/constants": "workspace:*",

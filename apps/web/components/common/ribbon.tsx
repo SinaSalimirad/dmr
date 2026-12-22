@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { HydraulicLinks } from "./hydraulic-links";
 
 const tabs = [
   "Home",
@@ -108,6 +109,9 @@ export function Ribbon() {
             value={tab}
             className={cn("px-4 py-2", compact ? "min-h-12" : "min-h-23.75")}
           >
+            {["Home", "Equipment", "Calculations"].includes(tab) && (
+              <HydraulicLinks />
+            )}
             {tab === "Mud" && (
               <Link
                 href="/mud-pits"

@@ -9,7 +9,9 @@
   "scripts": {
     "dev": "bun run --parallel --filter @dmr/* dev",
     "build": "bun run --filter @dmr/* build",
-
+    "db:generate": "bun run --filter @dmr/db db:generate",
+    "db:migrate": "bun run --filter @dmr/db db:migrate",
+    "db:seed": "bun run --filter @dmr/db db:seed",
     "typecheck": "bun run --filter @dmr/* typecheck",
     "lint": "biome check apps packages package.json biome.json",
     "format": "biome format --write apps packages package.json biome.json",
