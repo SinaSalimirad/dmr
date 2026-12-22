@@ -1,3 +1,4 @@
+import { BHA_GEOMETRY_MODE, BHA_TOOL_TYPE } from "@dmr/constants";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -8,7 +9,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { BHA_GEOMETRY_MODE, BHA_TOOL_TYPE } from "@/dmr/constants";
 import { id, timestamps } from "./shared/columns.schema";
 import { well } from "./well.schema";
 

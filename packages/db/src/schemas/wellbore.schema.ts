@@ -1,3 +1,4 @@
+import { WELLBORE_SECTION_TYPE } from "@dmr/constants";
 import {
   index,
   numeric,
@@ -6,7 +7,6 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { WELLBORE_SECTION_TYPE } from "@/dmr/constants";
 import { id, timestamps } from "./shared/columns.schema";
 import { well } from "./well.schema";
 

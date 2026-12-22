@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./wellbore": "./src/wellbore.validation.ts"
+    "./wellbore": "./src/wellbore.validation.ts",
+    "./mud": "./src/mud.validation.ts"
   },
   "dependencies": {
     "@dmr/constants": "workspace:*",

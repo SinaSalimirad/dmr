@@ -1,11 +1,4 @@
 import {
-  changeSections,
-  insertSections,
-  listSections,
-  SectionConflict,
-  seedWellId,
-} from "@dmr/db/wellbore";
-import {
   changeSectionsSchema,
   createSectionsSchema,
   deleteSectionsSchema,
@@ -14,7 +7,14 @@ import {
 } from "@dmr/validations/wellbore";
 import { Elysia } from "elysia";
 
-export const wellbore = new Elysia({ prefix: "/api" })
+import {
+  changeSections,
+  createSections,
+  listSections,
+  SectionConflict,
+} from "./wellbore.service";
+
+export const wellboreController = new Elysia()
   .onError(({ code, error, status }) => {
     if (code === "VALIDATION")
       return status(422, {
@@ -42,27 +42,22 @@ export const wellbore = new Elysia({ prefix: "/api" })
     return status(503, { message: "Well data unavailable." });
   })
   .get("/wellbore", async ({ status }) => {
-    const sections = await listSections(seedWellId);
+    const sections = await listSections();
     return sections ?? status(404, { message: "Well not found." });
   })
   .post(
     "/wellbore",
     async ({ body, status }) => {
-      const rows = body.sections.map((section) => ({
-        ...section,
-        well_id: seedWellId,
-      }));
-      return status(201, await insertSections(rows));
+      return status(201, await createSections(body.sections));
     },
     { body: createSectionsSchema },
   )
-  .patch("/wellbore", ({ body }) => changeSections(seedWellId, body), {
+  .patch("/wellbore", ({ body }) => changeSections(body), {
     body: changeSectionsSchema,
   })
   .delete(
     "/wellbore",
-    ({ body }) =>
-      changeSections(seedWellId, { sections: [], deleted: body.deleted }),
+    ({ body }) => changeSections({ sections: [], deleted: body.deleted }),
     { body: deleteSectionsSchema },
   )
   .post("/wellbore/validate", () => ({ valid: true as const }), {

@@ -7,7 +7,6 @@
     "packages/*"
   ],
   "scripts": {
-    "seed:wellbore": "bun --env-file=apps/api/.env packages/db/src/seed-wellbore.ts",
     "dev": "bun run --parallel --filter \"@dmr/*\" dev",
     "dev:web": "bun run --filter @dmr/web dev",
     "dev:api": "bun run --filter @dmr/api dev",
@@ -20,8 +19,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.2",
-    "typescript": "^5",
-    "@types/node": "^20"
+    "typescript": "^7",
+    "@types/node": "^26"
   },
   "trustedDependencies": [
     "sharp",

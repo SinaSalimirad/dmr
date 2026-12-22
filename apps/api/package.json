@@ -11,7 +11,8 @@
   "dependencies": {
     "elysia": "^1.4.34",
     "@dmr/validations": "workspace:*",
-    "@dmr/db": "workspace:*"
+    "@dmr/db": "workspace:*",
+    "drizzle-orm": "0.45.4"
   },
   "exports": {
     ".": {

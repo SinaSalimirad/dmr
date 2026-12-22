@@ -10,6 +10,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { mudPit } from "./mud-pit.schema";
+import { mudSystem, mudSystemType } from "./mud-system.schema";
 import { id, timestamps } from "./shared/columns.schema";
 
 export const mudPitStatus = pgEnum("mud_pit_status", [
@@ -52,6 +53,9 @@ export const mudPitSnapshot = pgTable(
     }),
 
     // Relations
+    mud_system_id: uuid().references(() => mudSystem.id),
+    mud_system_name: varchar({ length: 128 }),
+    mud_system_type: mudSystemType("mud_system_type"),
     mud_pit_id: uuid()
       .references(() => mudPit.id)
       .notNull(),
@@ -66,7 +70,14 @@ export const mudPitSnapshot = pgTable(
 
     check("mud_pit_snapshot_capacity_check", sql`${table.pit_capacity} > 0`),
 
-    check("mud_pit_snapshot_volume_check", sql`${table.volume} >= 0`),
+    check(
+      "snapshot_volume",
+      sql`${table.volume} BETWEEN 0 AND ${table.pit_capacity}`,
+    ),
+    check(
+      "snapshot_system",
+      sql`num_nonnulls(${table.mud_system_id},${table.mud_system_name},${table.mud_system_type}) in (0,3) AND (${table.volume}=0 OR ${table.status}='not_mud' OR ${table.mud_system_id} IS NOT NULL)`,
+    ),
 
     check("mud_pit_snapshot_weight_check", sql`${table.mud_weight} > 0`),
   ],

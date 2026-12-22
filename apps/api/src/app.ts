@@ -1,8 +1,10 @@
 import { Elysia } from "elysia";
-import { wellbore } from "./modules/wellbore";
+import { mud } from "./module/mud/mud.module";
+import { wellbore } from "./module/wellbore/wellbore.module";
 
 export const app = new Elysia()
   .get("/api/health", () => ({ status: "ok" }))
-  .use(wellbore);
+  .use(wellbore)
+  .use(mud);
 
 export type App = typeof app;
