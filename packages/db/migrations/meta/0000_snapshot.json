@@ -103,12 +103,8 @@
           "name": "bha_well_id_well_id_fk",
           "tableFrom": "bha",
           "tableTo": "well",
-          "columnsFrom": [
-            "well_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["well_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -218,12 +214,8 @@
           "name": "bha_component_bha_id_bha_id_fk",
           "tableFrom": "bha_component",
           "tableTo": "bha",
-          "columnsFrom": [
-            "bha_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bha_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -280,12 +272,8 @@
           "name": "hydraulics_day_well_id_well_id_fk",
           "tableFrom": "hydraulics_day",
           "tableTo": "well",
-          "columnsFrom": [
-            "well_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["well_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -293,10 +281,7 @@
       "compositePrimaryKeys": {
         "hydraulics_day_well_id_report_date_pk": {
           "name": "hydraulics_day_well_id_report_date_pk",
-          "columns": [
-            "well_id",
-            "report_date"
-          ]
+          "columns": ["well_id", "report_date"]
         }
       },
       "uniqueConstraints": {},
@@ -382,12 +367,8 @@
           "name": "mud_pit_well_id_well_id_fk",
           "tableFrom": "mud_pit",
           "tableTo": "well",
-          "columnsFrom": [
-            "well_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["well_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -529,12 +510,8 @@
           "name": "mud_pit_snapshot_mud_system_id_mud_system_id_fk",
           "tableFrom": "mud_pit_snapshot",
           "tableTo": "mud_system",
-          "columnsFrom": [
-            "mud_system_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mud_system_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -542,12 +519,8 @@
           "name": "mud_pit_snapshot_mud_pit_id_mud_pit_id_fk",
           "tableFrom": "mud_pit_snapshot",
           "tableTo": "mud_pit",
-          "columnsFrom": [
-            "mud_pit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mud_pit_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -648,12 +621,8 @@
           "name": "mud_system_well_id_well_id_fk",
           "tableFrom": "mud_system",
           "tableTo": "well",
-          "columnsFrom": [
-            "well_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["well_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -760,12 +729,8 @@
           "name": "pump_well_id_well_id_fk",
           "tableFrom": "pump",
           "tableTo": "well",
-          "columnsFrom": [
-            "well_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["well_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -905,12 +870,8 @@
           "name": "well-depth_well_id_well_id_fk",
           "tableFrom": "well-depth",
           "tableTo": "well",
-          "columnsFrom": [
-            "well_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["well_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1036,12 +997,8 @@
           "name": "wellbore_well_id_well_id_fk",
           "tableFrom": "wellbore",
           "tableTo": "well",
-          "columnsFrom": [
-            "well_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["well_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1057,10 +1014,7 @@
     "public.geometry_mode": {
       "name": "geometry_mode",
       "schema": "public",
-      "values": [
-        "simple",
-        "detailed"
-      ]
+      "values": ["simple", "detailed"]
     },
     "public.tool_type": {
       "name": "tool_type",
@@ -1085,20 +1039,12 @@
     "public.mud_pit_status": {
       "name": "mud_pit_status",
       "schema": "public",
-      "values": [
-        "active",
-        "reserve",
-        "not_mud"
-      ]
+      "values": ["active", "reserve", "not_mud"]
     },
     "public.mud_system_type": {
       "name": "mud_system_type",
       "schema": "public",
-      "values": [
-        "water_based",
-        "oil_based",
-        "brine"
-      ]
+      "values": ["water_based", "oil_based", "brine"]
     },
     "public.section_type": {
       "name": "section_type",
