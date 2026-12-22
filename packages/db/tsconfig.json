@@ -5,8 +5,7 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "skipLibCheck": true,
-    "noEmit": true,
-    "paths": { "@/dmr/constants": ["../constants/src/index.ts"] }
+    "noEmit": true
   },
-  "include": ["src/**/*.ts", "drizzle.config.ts"]
+  "include": ["src/**/*.ts", "seed/**/*.ts", "drizzle.config.ts"]
 }

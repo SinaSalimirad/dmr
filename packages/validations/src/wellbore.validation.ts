@@ -1,6 +1,6 @@
 import { WELLBORE_SECTION_TYPE } from "@dmr/constants";
 import { z } from "zod";
-import { numeric } from "./numeric";
+import { numeric } from "./libs/numeric";
 
 const sectionType = z.enum(WELLBORE_SECTION_TYPE, {
   error: "Choose a valid section type.",

@@ -1,8 +1,8 @@
-import { mudDate, mudRequest } from "@dmr/validations/mud";
+import { mudDate, mudRequest } from "@dmr/validations";
 import { Elysia } from "elysia";
-import { InvalidMud, MudConflict, mudWorkspace } from "./mud.service";
+import { InvalidMud, MudConflict, mudWorkspace } from "./service";
 
-export const mudController = new Elysia()
+export const mud = new Elysia()
   .onError(({ error, status, code }) => {
     if (error instanceof MudConflict)
       return status(409, { message: error.message });

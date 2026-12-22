@@ -7,12 +7,10 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --parallel --filter \"@dmr/*\" dev",
-    "dev:web": "bun run --filter @dmr/web dev",
-    "dev:api": "bun run --filter @dmr/api dev",
-    "build": "bun run --filter \"@dmr/*\" build",
-    "start": "bun run --parallel --filter \"@dmr/*\" start",
-    "typecheck": "bun run --filter \"@dmr/*\" typecheck",
+    "dev": "bun run --parallel --filter @dmr/* dev",
+    "build": "bun run --filter @dmr/* build",
+
+    "typecheck": "bun run --filter @dmr/* typecheck",
     "lint": "biome check apps packages package.json biome.json",
     "format": "biome format --write apps packages package.json biome.json",
     "check": "bun run lint && bun run typecheck"

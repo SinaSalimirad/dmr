@@ -1,18 +1,18 @@
-import { createHash } from "node:crypto";
-import type { Tx } from "@dmr/db/client";
-import { seedWellId } from "../../seed/well";
-import * as repo from "./mud.repo";
-import type { MudUpdate } from "./mud.type";
+import type { Transaction } from "@dmr/db/client";
+import { seedWellId } from "@dmr/db/seed/well";
+import { sha256 } from "../../utils/crypto";
+import * as repo from "./repository";
+import type { MudUpdate } from "./types";
 
 export class MudConflict extends Error {}
 
 export class InvalidMud extends Error {}
 
-async function read(tx: Tx, id: string, date: string) {
+async function read(tx: Transaction, id: string, date: string) {
   const data = await repo.read(tx, id, date);
   return {
     ...data,
-    revision: createHash("sha256").update(JSON.stringify(data)).digest("hex"),
+    revision: sha256(JSON.stringify(data)),
   };
 }
 
@@ -20,10 +20,7 @@ export function mudWorkspace(date: string, request?: MudUpdate) {
   const id = seedWellId;
   return repo.transaction(async (tx) => {
     const well = await repo.lockWell(tx, id, !!request);
-    if (!well)
-      throw new InvalidMud(
-        "Well missing. Run seed:wellbore on the development database.",
-      );
+    if (!well) throw new InvalidMud("Well not found.");
     const data = await read(tx, id, date);
     if (!request) return { ...data, well: well.name };
     if (data.revision !== request.revision)

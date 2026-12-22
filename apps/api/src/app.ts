@@ -1,9 +1,10 @@
 import { Elysia } from "elysia";
-import { mud } from "./module/mud/mud.module";
-import { wellbore } from "./module/wellbore/wellbore.module";
+import { mud } from "./modules/mud";
+import { wellbore } from "./modules/wellbore";
+import { logger } from "./plugins/logixlysia";
 
-export const app = new Elysia()
-  .get("/api/health", () => ({ status: "ok" }))
+export const app = new Elysia({ prefix: "/api" })
+  .use(logger)
   .use(wellbore)
   .use(mud);
 

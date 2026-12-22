@@ -1,5 +1,5 @@
 {
   "name": "@dmr/constants",
   "private": true,
-  "exports": "./src/index.ts"
+  "exports": "./index.ts"
 }

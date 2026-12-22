@@ -1,4 +1,4 @@
-import { db, type Tx } from "@dmr/db/client";
+import { db, type Transaction } from "@dmr/db/client";
 import {
   mudPit as pits,
   mudPitSnapshot as snapshots,
@@ -6,11 +6,11 @@ import {
   well,
 } from "@dmr/db/schemas";
 import { and, eq } from "drizzle-orm";
-import type { PitChange, SystemChange } from "./mud.type";
+import type { PitChange, SystemChange } from "./types";
 
 export const transaction = db.transaction.bind(db);
 
-export async function lockWell(tx: Tx, id: string, write: boolean) {
+export async function lockWell(tx: Transaction, id: string, write: boolean) {
   const [record] = await tx
     .select()
     .from(well)
@@ -19,7 +19,7 @@ export async function lockWell(tx: Tx, id: string, write: boolean) {
   return record;
 }
 
-export async function read(tx: Tx, id: string, date: string) {
+export async function read(tx: Transaction, id: string, date: string) {
   const pitList = await tx
     .select()
     .from(pits)
@@ -36,17 +36,16 @@ export async function read(tx: Tx, id: string, date: string) {
     .innerJoin(pits, eq(pits.id, snapshots.mud_pit_id))
     .where(and(eq(pits.well_id, id), eq(snapshots.report_date, date)))
     .orderBy(snapshots.id);
-  const data = {
+  return {
     date,
     pits: pitList,
     systems: systemList,
     rows: rows.map((row) => row.snapshot),
   };
-  return data;
 }
 
 export async function savePit(
-  tx: Tx,
+  tx: Transaction,
   id: string,
   change: PitChange,
   sortNumber: number,
@@ -67,7 +66,11 @@ export async function savePit(
     });
 }
 
-export async function saveSystem(tx: Tx, id: string, change: SystemChange) {
+export async function saveSystem(
+  tx: Transaction,
+  id: string,
+  change: SystemChange,
+) {
   if (change.action === "removeSystem")
     await tx.delete(systems).where(eq(systems.id, change.id));
   else if (change.id)
@@ -82,7 +85,7 @@ export async function saveSystem(tx: Tx, id: string, change: SystemChange) {
 }
 
 export async function saveSnapshot(
-  tx: Tx,
+  tx: Transaction,
   existingId: string | undefined,
   values: typeof snapshots.$inferInsert,
 ) {

@@ -4,17 +4,16 @@ import {
   deleteSectionsSchema,
   wellboreSchema,
   wellboreValidationError,
-} from "@dmr/validations/wellbore";
+} from "@dmr/validations";
 import { Elysia } from "elysia";
-
 import {
   changeSections,
   createSections,
   listSections,
   SectionConflict,
-} from "./wellbore.service";
+} from "./service";
 
-export const wellboreController = new Elysia()
+export const wellbore = new Elysia()
   .onError(({ code, error, status }) => {
     if (code === "VALIDATION")
       return status(422, {

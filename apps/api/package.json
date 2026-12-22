@@ -9,10 +9,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "elysia": "^1.4.34",
-    "@dmr/validations": "workspace:*",
     "@dmr/db": "workspace:*",
-    "drizzle-orm": "0.45.4"
+    "@dmr/validations": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "elysia": "^1.4.34",
+    "logixlysia": "^6.20.2"
   },
   "exports": {
     ".": {

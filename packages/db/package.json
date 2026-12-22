@@ -16,6 +16,7 @@
   },
   "exports": {
     "./schemas": "./src/schemas/index.ts",
+    "./seed/well": "./seed/well.ts",
     "./client": "./src/client.ts"
   }
 }

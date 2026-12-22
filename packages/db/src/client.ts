@@ -10,7 +10,7 @@ pool.on("error", (error) => {
 
 export const db = drizzle(pool, { schema, casing: "snake_case" });
 
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function closeDb(): Promise<void> {
   return pool.end();

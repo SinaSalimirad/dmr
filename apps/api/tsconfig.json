@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "paths": { "@/dmr/constants": ["../../packages/constants/src/index.ts"] },
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "Bundler",

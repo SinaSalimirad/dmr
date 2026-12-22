@@ -1,7 +1,7 @@
-import { db, type Tx } from "@dmr/db/client";
+import { db, type Transaction } from "@dmr/db/client";
 import { wellbore as sections, well } from "@dmr/db/schemas";
 import { and, eq } from "drizzle-orm";
-import type { Row, SectionChanges } from "./wellbore.type";
+import type { Row, SectionChanges } from "./types";
 
 export const transaction = db.transaction.bind(db);
 
@@ -18,7 +18,7 @@ export async function listSections(id: string) {
 export const insertSections = (rows: Row[]) =>
   db.insert(sections).values(rows).returning();
 
-export async function lockSections(tx: Tx, id: string) {
+export async function lockSections(tx: Transaction, id: string) {
   await tx.select().from(well).where(eq(well.id, id)).for("update");
   return tx
     .select()
@@ -27,7 +27,11 @@ export async function lockSections(tx: Tx, id: string) {
     .for("update");
 }
 
-export async function changeSections(tx: Tx, id: string, body: SectionChanges) {
+export async function changeSections(
+  tx: Transaction,
+  id: string,
+  body: SectionChanges,
+) {
   const scope = eq(sections.well_id, id);
   for (const row of body.deleted)
     await tx.delete(sections).where(and(scope, eq(sections.id, row.id)));

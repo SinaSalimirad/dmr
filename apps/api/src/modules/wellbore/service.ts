@@ -1,6 +1,6 @@
-import { seedWellId } from "../../seed/well";
-import * as repo from "./wellbore.repo";
-import type { Row, SectionChanges } from "./wellbore.type";
+import { seedWellId } from "@dmr/db/seed/well";
+import * as repo from "./repository";
+import type { Row, SectionChanges } from "./types";
 
 export class SectionConflict extends Error {}
 
