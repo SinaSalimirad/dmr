@@ -1,4 +1,4 @@
-import { Workspace } from "../hydraulics/workspace";
+import { Workspace } from "@/components/common/hydraulics/workspace";
 export default function Page() {
   return <Workspace area="operating" />;
 }

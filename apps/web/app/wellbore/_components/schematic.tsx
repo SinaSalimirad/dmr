@@ -1,0 +1,311 @@
+import { Expand, Scan, Tags } from "lucide-react";
+import { useRef, useState } from "react";
+import { label } from "@/components/common/data-grid/grid";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { depthY, fmt, type preview } from "../_lib/model";
+import { card, cardFooter, cardHeader, cardTitle } from "./styles";
+
+export function Schematic({
+  data,
+  active,
+  select,
+}: {
+  data: ReturnType<typeof preview>;
+  active?: string;
+  select: (id: string) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [labels, setLabels] = useState(true);
+  const [zoom, setZoom] = useState(1);
+  const { geometry, td, bit } = data;
+  const intervals = geometry
+    .flatMap((r) =>
+      r.top_md !== null && r.bottom_md !== null && r.bore_diameter !== null
+        ? [
+            {
+              id: r.id,
+              type: r.section_type,
+              top: r.top_md,
+              bottom: r.bottom_md,
+              bore: r.bore_diameter,
+              od: r.section_type === "open_hole" ? null : r.outer_diameter,
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => (b.od ?? b.bore) - (a.od ?? a.bore));
+  const max = Math.max(td ?? 0, bit ?? 0, ...intervals.map((i) => i.bottom));
+  const scale = 53 / Math.max(1, ...intervals.map((i) => i.od ?? i.bore));
+  const height = Math.max(432, 150 + intervals.length * 39);
+  const y = (md: number) => depthY(md, max, height);
+  const marks = intervals.map((i) => ({
+    id: i.id,
+    md: i.bottom,
+    title:
+      i.type === "open_hole"
+        ? "Open hole"
+        : i.type.endsWith("liner")
+          ? "Liner shoe"
+          : "Casing shoe",
+    x: 150 + (i.od ?? i.bore) * scale,
+  }));
+  if (bit !== null) marks.push({ id: "bit", md: bit, title: "Bit", x: 159 });
+  if (td !== null) marks.push({ id: "td", md: td, title: "TD", x: 150 });
+  marks.sort((a, b) => a.md - b.md);
+  let last = 6;
+  const annotations = marks.map((m, i) => {
+    last = Math.min(
+      Math.max(last + 36, y(m.md)),
+      height - 23 - (marks.length - i - 1) * 36,
+    );
+    return { ...m, position: last };
+  });
+  function panel(large: boolean) {
+    function choose(id: string) {
+      if (large) dialog.current?.close();
+      select(id);
+    }
+    return (
+      <article className={card}>
+        <header className={cardHeader}>
+          <h3 className={cardTitle}>Well schematic</h3>
+          <div className="flex">
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              title={large ? "Close" : "Expand"}
+              aria-label={large ? "Close" : "Expand"}
+              onClick={() =>
+                large ? dialog.current?.close() : dialog.current?.showModal()
+              }
+            >
+              <Expand />
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              title="Fit view"
+              aria-label="Fit view"
+              onClick={() => setZoom(1)}
+            >
+              <Scan />
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              title="Depth labels"
+              aria-label="Depth labels"
+              aria-pressed={labels}
+              onClick={() => setLabels(!labels)}
+            >
+              <Tags />
+            </Button>
+          </div>
+        </header>
+        {intervals.length ? (
+          <div
+            className={cn(
+              "relative overflow-auto",
+              large ? "max-h-[74vh]" : "max-h-[65vh]",
+            )}
+          >
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 size-full"
+            >
+              <defs>
+                <pattern
+                  id={large ? "expanded-grid" : "well-grid"}
+                  width="20"
+                  height="20"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d="M20 0H0V20"
+                    className="fill-none stroke-border/50"
+                    strokeWidth="2"
+                  />
+                </pattern>
+              </defs>
+              <rect
+                width="100%"
+                height="100%"
+                fill={large ? "url(#expanded-grid)" : "url(#well-grid)"}
+              />
+            </svg>
+            <svg
+              className={cn(
+                "relative fill-current text-[11px]",
+                large ? "max-h-[74vh]" : "max-h-[64vh]",
+                zoom === 1 ? "w-full" : "w-[150%]",
+              )}
+              viewBox={`0 0 340 ${height}`}
+              aria-label="Measured depth schematic"
+            >
+              <title>Current actual well intervals</title>
+              <path
+                d={`M60 36V${height - 40} M60 36H213`}
+                stroke="currentColor"
+                opacity=".55"
+              />
+              <text x="65" y="24">
+                Surface
+              </text>
+              {Array.from({ length: 6 }, (_, i) => (max * i) / 5).map((md) => (
+                <g key={md}>
+                  <path d={`M54 ${y(md)}h6`} stroke="currentColor" />
+                  {labels && (
+                    <text x="49" y={y(md) + 4} textAnchor="end">
+                      {fmt(Number(md.toFixed(2)))}
+                    </text>
+                  )}
+                </g>
+              ))}
+              {intervals.map((i) => {
+                const radius = i.bore * scale;
+                const outside = (i.od ?? i.bore) * scale;
+                const top = y(i.top),
+                  bottom = y(i.bottom);
+                const open = i.type === "open_hole";
+                const selected = i.id === active;
+                const color = selected
+                  ? "var(--primary)"
+                  : open
+                    ? "#95724b"
+                    : "#6286a9";
+                return (
+                  // biome-ignore lint/a11y/useSemanticElements: SVG groups cannot contain HTML buttons.
+                  <g
+                    key={i.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={label(i.type)}
+                    aria-pressed={selected}
+                    onClick={() => choose(i.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        choose(i.id);
+                      }
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <title>
+                      {label(i.type)} · {fmt(i.bore)} in · {fmt(i.top)}–
+                      {fmt(i.bottom)} ft
+                    </title>
+                    <rect
+                      x={150 - radius}
+                      y={top}
+                      width={2 * radius}
+                      height={bottom - top}
+                      fill={selected ? "#93c5fd" : "#bae6fd"}
+                      fillOpacity=".42"
+                    />
+                    {[-1, 1].map((side) => (
+                      <g
+                        key={side}
+                        transform={`translate(150 0) scale(${side} 1)`}
+                        fill={color}
+                        stroke={color}
+                      >
+                        {i.od !== null && (
+                          <rect
+                            x={radius}
+                            y={top}
+                            width={outside - radius}
+                            height={bottom - top}
+                            fillOpacity=".65"
+                          />
+                        )}
+                        <path
+                          d={`M${radius} ${top}V${bottom}`}
+                          strokeDasharray={open ? "5 3" : undefined}
+                          strokeWidth={selected ? 2.6 : 1.5}
+                        />
+                        {!open && <path d={`M${outside} ${bottom}h8l-8 -9Z`} />}
+                      </g>
+                    ))}
+                  </g>
+                );
+              })}
+              <path
+                d={`M150 36V${height - 40}`}
+                stroke="#7392ac"
+                strokeDasharray="5 5"
+                pointerEvents="none"
+              />
+              {bit !== null && (
+                <path
+                  d={`M141 ${y(bit) - 8}h18l-3 8h-12Z`}
+                  fill="var(--success)"
+                />
+              )}
+              {td !== null && (
+                <path
+                  d={`M128 ${y(td)}h44`}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+              )}
+              {labels &&
+                annotations.map((m) => (
+                  <g
+                    key={m.id}
+                    fill={
+                      m.id === active
+                        ? "var(--primary)"
+                        : m.id === "bit"
+                          ? "var(--success)"
+                          : "currentColor"
+                    }
+                  >
+                    <path
+                      d={`M${m.x} ${y(m.md)}H214L234 ${m.position}h6`}
+                      stroke="currentColor"
+                      opacity=".55"
+                      fill="none"
+                    />
+                    <text x="245" y={m.position - 2} fontWeight="600">
+                      {m.title}
+                    </text>
+                    <text x="245" y={m.position + 12}>
+                      {fmt(m.md)} ft
+                    </text>
+                  </g>
+                ))}
+            </svg>
+          </div>
+        ) : (
+          <p className="p-6 text-subtle">
+            Enter top MD, bottom MD and bore to draw the well.
+          </p>
+        )}
+        {(intervals.length < geometry.length || data.errors.size > 0) && (
+          <p className="px-4 py-2 text-subtle">
+            Incomplete or invalid sections are omitted. Check MD and bore.
+          </p>
+        )}
+        <footer className={cardFooter}>
+          MD in feet{" "}
+          <button type="button" onClick={() => setZoom(zoom === 1 ? 1.5 : 1)}>
+            {zoom === 1 ? "Zoom +" : "Zoom −"}
+          </button>
+          Width not to scale
+        </footer>
+      </article>
+    );
+  }
+  return (
+    <aside className="min-w-0 min-[1151px]:sticky min-[1151px]:top-3">
+      {panel(false)}
+      <dialog
+        className="m-auto w-[min(94vw,680px)] rounded-xl backdrop:bg-black/40"
+        ref={dialog}
+      >
+        {panel(true)}
+      </dialog>
+    </aside>
+  );
+}

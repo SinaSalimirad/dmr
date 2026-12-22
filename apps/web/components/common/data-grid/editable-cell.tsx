@@ -1,0 +1,245 @@
+import { Tooltip } from "@base-ui/react/tooltip";
+import { type RefObject, useCallback, useRef, useState } from "react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { type Column, destination, label } from "./grid";
+
+export function focusCell(row: string, col = 0) {
+  const target = document.getElementById(`cell-${row}-${col}`);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+export function EditableCell<T extends { id: string }>({
+  row,
+  className,
+  column,
+  index,
+  col,
+  width,
+  display,
+  error,
+  editing,
+  activate,
+  change,
+  paste,
+}: {
+  row: T;
+  className?: string;
+  column: Column<T>;
+  index: number;
+  col: number;
+  width: number;
+  display: string;
+  error?: string;
+  editing: RefObject<boolean>;
+  activate: () => void;
+  change: (value: string | null) => void;
+  paste: (text: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const cell = useRef<HTMLTableCellElement>(null);
+  const raw = String(row[column.id] ?? "");
+  const disabled = column.disabled?.(row);
+  const name = `${column.label}, row ${index + 1}`;
+  const focusInput = useCallback(
+    (node: HTMLInputElement | null) => {
+      if (!node) return;
+      node.focus();
+      if (draft === raw) node.select();
+      else node.setSelectionRange(node.value.length, node.value.length);
+    },
+    [draft, raw],
+  );
+  function begin(value: string) {
+    if (disabled) return;
+    editing.current = true;
+    setDraft(value);
+  }
+  function finish(value?: string) {
+    if (!editing.current) return;
+    editing.current = false;
+    setDraft(null);
+    if (value !== undefined && value !== raw) change(value.trim() || null);
+  }
+  function cancel() {
+    finish();
+    cell.current?.focus();
+  }
+  const errorId = error ? `error-${row.id}-${column.id}` : undefined;
+  const editor = {
+    "aria-invalid": !!error,
+    "aria-describedby": errorId,
+    "aria-label": name,
+    defaultValue: draft ?? raw,
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) =>
+      finish(e.currentTarget.value),
+  };
+  const target = (
+    <td
+      ref={cell}
+      className={cn(
+        "relative cursor-default text-center focus-within:z-1",
+        className,
+        error
+          ? "bg-destructive/10 outline-2 -outline-offset-2 outline-destructive"
+          : "focus-within:bg-background focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary focus-within:after:pointer-events-none focus-within:after:absolute focus-within:after:right-0 focus-within:after:bottom-0 focus-within:after:size-1.5 focus-within:after:bg-primary",
+      )}
+      id={`cell-${row.id}-${col}`}
+      data-col={col}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: Spreadsheet cells receive keyboard navigation and clipboard events.
+      tabIndex={0}
+      aria-label={name}
+      aria-invalid={!!error}
+      aria-disabled={!!disabled}
+      aria-describedby={errorId}
+      onFocus={activate}
+      onDoubleClick={column.options ? undefined : () => begin(raw)}
+      onCopy={(e) => {
+        if (draft === null) {
+          e.preventDefault();
+          e.clipboardData.setData("text/plain", disabled ? "" : raw);
+        }
+      }}
+      onPaste={(e) => {
+        const text = e.clipboardData.getData("text/plain");
+        if (draft === null || /[\t\n]/.test(text)) {
+          e.preventDefault();
+          if (draft !== null) cancel();
+          paste(text);
+        }
+      }}
+      onKeyDownCapture={(e) => {
+        if (
+          open ||
+          !(e.target instanceof Node && e.currentTarget.contains(e.target))
+        )
+          return;
+        if (
+          column.options &&
+          !disabled &&
+          (e.key === " " ||
+            e.key === "F2" ||
+            (e.altKey && e.key === "ArrowDown"))
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(true);
+          return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing)
+          return;
+        const key = e.key;
+        if (draft !== null) {
+          if (key === "Escape") {
+            e.preventDefault();
+            cancel();
+            return;
+          }
+          if (key !== "Tab" && key !== "Enter") return;
+        }
+        const next = destination(key, e.shiftKey, index, col, width);
+        if (next) {
+          const target = cell.current
+            ?.closest("tbody")
+            ?.rows[next[0]]?.querySelector<HTMLElement>(
+              `[data-col="${next[1]}"]`,
+            );
+          if (target) {
+            e.preventDefault();
+            if (draft !== null && e.target instanceof HTMLInputElement)
+              finish(e.target.value);
+            if (column.options) e.stopPropagation();
+            target.focus();
+          } else if (key !== "Tab") {
+            e.preventDefault();
+            cell.current?.focus();
+          }
+          return;
+        }
+        if (disabled) return;
+        if (key === "Delete" && !column.required) {
+          e.preventDefault();
+          change(null);
+        } else if (key === "F2" || key.length === 1) {
+          e.preventDefault();
+          if (column.options && key.length === 1 && key !== " ") {
+            const option = column.options.find((v) =>
+              v.startsWith(key.toLowerCase()),
+            );
+            if (option) change(option);
+            e.stopPropagation();
+          } else begin(key === "F2" || column.options ? raw : key);
+        }
+      }}
+    >
+      {column.options && !disabled ? (
+        <Select
+          value={raw}
+          open={open}
+          onOpenChange={setOpen}
+          onValueChange={(value) => {
+            if (value !== null && value !== raw) change(value);
+          }}
+        >
+          <SelectTrigger
+            tabIndex={-1}
+            aria-label={name}
+            aria-describedby={errorId}
+            className="absolute inset-0 w-full rounded-none border-0 px-2 text-[13px] shadow-none focus-visible:ring-0 data-[size=default]:h-full"
+          >
+            <SelectValue>{display}</SelectValue>
+          </SelectTrigger>
+          <SelectContent
+            align="start"
+            alignItemWithTrigger={false}
+            className="bg-background text-foreground"
+          >
+            {column.options.map((v) => (
+              <SelectItem
+                key={v}
+                value={v}
+                className="data-highlighted:bg-muted"
+              >
+                {label(v)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : draft !== null ? (
+        <input
+          className="w-full bg-transparent p-[3px] text-inherit [text-align:inherit] outline-none"
+          {...editor}
+          ref={focusInput}
+        />
+      ) : (
+        <span className="block truncate">{disabled ? "—" : display}</span>
+      )}
+      {error && (
+        <span className="sr-only" id={errorId}>
+          {error}
+        </span>
+      )}
+    </td>
+  );
+  return (
+    <Tooltip.Root disabled={!error}>
+      <Tooltip.Trigger delay={150} render={target} />
+      {error && (
+        <Tooltip.Portal>
+          <Tooltip.Positioner sideOffset={6} className="z-50">
+            <Tooltip.Popup className="max-w-60 rounded-md bg-destructive px-3 py-2 text-xs text-white shadow-md">
+              {error}
+            </Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      )}
+    </Tooltip.Root>
+  );
+}

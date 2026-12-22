@@ -9,8 +9,8 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api } from "@/utils/api";
-import type { SavedSections } from "./type/wellbore";
+import { api } from "@/lib/api";
+export type SavedSections = Awaited<ReturnType<typeof readSections>>;
 
 export const localDraftQuery = queryOptions({
   queryKey: ["wellbore-local-draft"],
@@ -24,7 +24,12 @@ export const localDraftQuery = queryOptions({
 
 export async function readSections({ signal }: { signal: AbortSignal }) {
   const { data, error } = await api.wellbore.get({ fetch: { signal } });
-  if (error) throw new Error("Unable to load sections.");
+  if (error)
+    throw new Error(
+      error.status === 404
+        ? "The configured well was not found. Check the API well and database settings."
+        : "Unable to load sections. Check the API connection.",
+    );
   return snapshot(data);
 }
 

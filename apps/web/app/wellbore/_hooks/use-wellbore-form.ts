@@ -1,12 +1,12 @@
-import { type Section, wellboreSchema } from "@dmr/validations/wellbore";
+import { wellboreSchema } from "@dmr/validations/wellbore";
 import { useForm } from "@tanstack/react-form";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  type SavedSections,
   SectionConflictError,
   SectionValidationError,
   useSaveSections,
-} from "./queries";
-import type { SavedSections } from "./type/wellbore";
+} from "./use-sections";
 
 const empty: SavedSections = { sections: [], versions: {} };
 
@@ -23,11 +23,13 @@ export function useWellboreForm(
   onReset: () => void,
 ) {
   const [notice, setNotice] = useState("");
+  const [serverErrors, setServerErrors] = useState(new Map<string, string>());
+  const editing = useRef(false);
   const save = useSaveSections();
   const [baseline, setBaseline] = useState(saved ?? empty);
   const form = useForm({
     defaultValues: { sections: baseline.sections },
-    listeners: { onChange: () => setNotice("") },
+
     validators: { onBlur: wellboreSchema },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value, formApi }) => {
@@ -52,7 +54,7 @@ export function useWellboreForm(
           );
           return;
         }
-        const fields: Record<string, { message: string }[]> = {};
+        const fields = new Map<string, string>();
         let summary: string | undefined;
         for (const { path, message } of error.issues) {
           const cell = /^sections\.(\d+)\.(\w+)$/.exec(path);
@@ -60,11 +62,10 @@ export function useWellboreForm(
             summary ??= message;
             continue;
           }
-          const name = `sections[${cell[1]}].${cell[2]}`;
-          fields[name] ??= [];
-          fields[name].push({ message });
+          const row = value.sections[Number(cell[1])];
+          if (row) fields.set(row.id + cell[2], message);
         }
-        formApi.setErrorMap({ onBlur: { fields } });
+        setServerErrors(fields);
         setNotice(
           summary ?? "Server validation failed. Check the highlighted cells.",
         );
@@ -76,6 +77,7 @@ export function useWellboreForm(
   useEffect(() => {
     if (
       saved &&
+      !editing.current &&
       saved !== baseline &&
       form.state.isDefaultValue &&
       !form.state.isSubmitting
@@ -85,16 +87,25 @@ export function useWellboreForm(
     }
   }, [saved, baseline, form]);
 
-  function loadDraft(rows: Section[]) {
-    form.setFieldValue("sections", [...baseline.sections, ...rows]);
-    void form.validate("blur");
+  function clearFeedback() {
+    setServerErrors(new Map());
+    if (!(save.error instanceof SectionConflictError)) setNotice("");
   }
   function discard() {
     const latest = saved ?? baseline;
     setBaseline(latest);
     form.reset({ sections: latest.sections });
     setNotice("");
+    setServerErrors(new Map());
     onReset();
   }
-  return { form, notice, discard, loadDraft, baseline };
+  return {
+    editing,
+    form,
+    notice,
+    discard,
+    clearFeedback,
+    serverErrors,
+    baseline,
+  };
 }

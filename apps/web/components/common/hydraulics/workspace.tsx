@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { moveVertically } from "@/components/common/data-grid/move-vertically";
 import { HydraulicLinks } from "@/components/common/hydraulic-links";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,9 +26,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { type Day, useEquipment, useReportDate, useSave } from "./data";
+import {
+  type Day,
+  useEquipment,
+  useSaveHydraulics,
+} from "@/hooks/use-hydraulics";
+import { useReportDate } from "@/hooks/use-report-date";
 import { newBha, newComponent, newPump } from "./drafts";
-import { moveVertically } from "./grid";
 
 function useGrid<T extends { id: string }>(data: T[], labels: string[]) {
   return useReactTable({
@@ -150,7 +155,7 @@ function Editor({
 }) {
   const data = day.snapshot;
   const [source, setSource] = useState("");
-  const save = useSave(day);
+  const save = useSaveHydraulics(day);
   const [dirty, mark] = useState(false);
   return (
     <main className="mx-auto max-w-[1500px] space-y-4 p-5">
@@ -224,7 +229,7 @@ function Form({
   day: Day;
   data: NonNullable<Day["snapshot"]>;
   mark: (dirty: boolean) => void;
-  save: ReturnType<typeof useSave>;
+  save: ReturnType<typeof useSaveHydraulics>;
 }) {
   const [priorities, setPriorities] = useState(
     data.sections.map((s) => s.priority ?? 0),

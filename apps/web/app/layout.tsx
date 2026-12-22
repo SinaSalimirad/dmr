@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { QueryProvider } from "./query-provider";
+import { QueryProvider } from "@/providers/query-provider";
 import "@/styles/globals.css";
 import { Bell, Info, Settings } from "lucide-react";
 import { AccountMenu } from "@/components/common/account-menu";

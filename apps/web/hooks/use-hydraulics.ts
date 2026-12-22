@@ -1,28 +1,8 @@
 import type { HydraulicRequest } from "@dmr/validations";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { api } from "@/utils/api";
-export function useReportDate() {
-  const [date, set] = useState("");
-  useEffect(() => {
-    const d = new Date();
-    set(
-      sessionStorage.getItem("dmr:report-date") ||
-        new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-          .toISOString()
-          .slice(0, 10),
-    );
-  }, []);
-  return [
-    date,
-    (value: string) => {
-      if (value) {
-        sessionStorage.setItem("dmr:report-date", value);
-        set(value);
-      }
-    },
-  ] as const;
-}
+
+import { api } from "@/lib/api";
+
 async function load(date: string) {
   const { data, error } = await api.hydraulics.get({ query: { date } });
   if (error)
@@ -40,7 +20,7 @@ export function useEquipment(date: string) {
     queryFn: () => load(date),
   });
 }
-export function useSave(day: Day) {
+export function useSaveHydraulics(day: Day) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (change: HydraulicRequest["change"]) => {

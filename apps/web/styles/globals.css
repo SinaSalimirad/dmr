@@ -59,3 +59,44 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@theme inline {
+  --color-workspace: var(--workspace);
+  --color-subtle: var(--subtle);
+  --color-planned: var(--planned);
+  --color-success: var(--success);
+  --color-actual-surface: color-mix(
+    in srgb,
+    var(--primary) 8%,
+    var(--background)
+  );
+  --color-planned-surface: color-mix(
+    in srgb,
+    var(--planned) 12%,
+    var(--background)
+  );
+}
+
+[data-theme="engineering"] {
+  --primary: #185adc;
+  --planned: #8066cd;
+  --success: #079884;
+  --foreground: #17283e;
+  --subtle: #62738b;
+  --border: #dde5ef;
+  --background: #fff;
+  --workspace: #f4f7fb;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="engineering"] {
+    --background: #172233;
+    --workspace: #101928;
+    --foreground: #edf4ff;
+    --subtle: #a5b6cd;
+    --primary: #75aaff;
+    --planned: #b99aff;
+    --success: #4cd9bb;
+    --border: #344359;
+  }
+}
