@@ -1,5 +1,5 @@
-import { pgTable, varchar } from "drizzle-orm/pg-core"
-import { id, timestamps } from "./shared/columns.schema"
+import { pgTable, varchar } from "drizzle-orm/pg-core";
+import { id, timestamps } from "./shared/columns.schema";
 
 export const well = pgTable("well", {
   ...id,
@@ -17,4 +17,4 @@ export const well = pgTable("well", {
   //   project_id: uuid().notNull(),
 
   ...timestamps,
-})
+});

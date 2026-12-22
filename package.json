@@ -12,10 +12,12 @@
     "db:generate": "bun run --filter @dmr/db db:generate",
     "db:migrate": "bun run --filter @dmr/db db:migrate",
     "db:seed": "bun run --filter @dmr/db db:seed",
-    "typecheck": "bun run --filter @dmr/* typecheck",
-    "lint": "biome check apps packages package.json biome.json",
-    "format": "biome format --write apps packages package.json biome.json",
-    "check": "bun run lint && bun run typecheck"
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
+    "typecheck": "bun run --filter @dmr/* typecheck"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.2",

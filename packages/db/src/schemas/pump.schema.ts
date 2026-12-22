@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm"
+import { sql } from "drizzle-orm";
 import {
   check,
   integer,
@@ -7,9 +7,9 @@ import {
   uniqueIndex,
   uuid,
   varchar,
-} from "drizzle-orm/pg-core"
-import { id, timestamps } from "./shared/columns.schema"
-import { well } from "./well.schema"
+} from "drizzle-orm/pg-core";
+import { id, timestamps } from "./shared/columns.schema";
+import { well } from "./well.schema";
 
 export const pump = pgTable(
   "pump",
@@ -49,6 +49,6 @@ export const pump = pgTable(
       AND ${table.efficiency_percent} <= 100`,
     ),
   ],
-)
+);
 
 // gal_per_stroke will be calculate form these

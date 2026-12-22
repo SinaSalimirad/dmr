@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm"
+import { sql } from "drizzle-orm";
 import {
   check,
   integer,
@@ -7,9 +7,9 @@ import {
   uniqueIndex,
   uuid,
   varchar,
-} from "drizzle-orm/pg-core"
-import { bha } from "./bha.schema"
-import { id, timestamps } from "./shared/columns.schema"
+} from "drizzle-orm/pg-core";
+import { bha } from "./bha.schema";
+import { id, timestamps } from "./shared/columns.schema";
 
 export const bhaComponent = pgTable(
   "bha_component",
@@ -69,4 +69,4 @@ export const bhaComponent = pgTable(
       `,
     ),
   ],
-)
+);

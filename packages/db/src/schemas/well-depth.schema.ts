@@ -1,6 +1,6 @@
-import { numeric, pgTable, uuid } from "drizzle-orm/pg-core"
-import { id, timestamps } from "./shared/columns.schema"
-import { well } from "./well.schema"
+import { numeric, pgTable, uuid } from "drizzle-orm/pg-core";
+import { id, timestamps } from "./shared/columns.schema";
+import { well } from "./well.schema";
 
 export const wellDepth = pgTable("well-depth", {
   ...id,
@@ -17,4 +17,4 @@ export const wellDepth = pgTable("well-depth", {
     .notNull(), // must assigned into a well
 
   ...timestamps,
-})
+});

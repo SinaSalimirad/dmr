@@ -7,4 +7,4 @@ export const ENGINEERING_CONSTANTS = {
   METERS_PER_INCH: 0.0254,
   VOLUME_FACTOR: 1029.4,
   ANNULAR_VELOCITY_FACTOR: 24.51,
-} as const
+} as const;

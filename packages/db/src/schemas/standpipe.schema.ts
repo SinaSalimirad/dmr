@@ -1,5 +1,5 @@
-import { numeric, pgTable } from "drizzle-orm/pg-core"
-import { id, timestamps } from "./shared/columns.schema"
+import { numeric, pgTable } from "drizzle-orm/pg-core";
+import { id, timestamps } from "./shared/columns.schema";
 
 export const standpipe = pgTable("standpipe", {
   ...id,
@@ -9,4 +9,4 @@ export const standpipe = pgTable("standpipe", {
     mode: "number",
   }).notNull(),
   ...timestamps,
-})
+});
