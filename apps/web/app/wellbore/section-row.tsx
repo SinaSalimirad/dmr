@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TableCell } from "@/components/ui/table";
-import type { WellboreForm } from "./use-wellbore-form";
+import type { SectionRowProps } from "./type/wellbore";
 
 const sectionTypes = WELLBORE_SECTION_TYPE.map((value) => ({
   value,
@@ -32,15 +32,6 @@ export const planned = [
   ["section_td", "Section TD"],
 ] as const;
 const fields = [...actual, ...planned];
-type Props = {
-  id: string;
-  number: number;
-  index: number;
-  selected: boolean;
-  onSelect: () => void;
-  form: WellboreForm;
-  onMove: (offset: number) => void;
-};
 
 export function SectionRow({
   id,
@@ -50,7 +41,7 @@ export function SectionRow({
   onSelect,
   form,
   onMove,
-}: Props) {
+}: SectionRowProps) {
   const controls = useDragControls();
   const start = useRef("");
   return (

@@ -10,6 +10,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api } from "@/utils/api";
+import type { SavedSections } from "./type/wellbore";
 
 export const localDraftQuery = queryOptions({
   queryKey: ["wellbore-local-draft"],
@@ -21,7 +22,7 @@ export const localDraftQuery = queryOptions({
   },
 });
 
-async function readSections({ signal }: { signal: AbortSignal }) {
+export async function readSections({ signal }: { signal: AbortSignal }) {
   const { data, error } = await api.wellbore.get({ fetch: { signal } });
   if (error) throw new Error("Unable to load sections.");
   return snapshot(data);
@@ -31,8 +32,6 @@ export const sectionsQuery = queryOptions({
   queryKey: ["wellbore"],
   queryFn: readSections,
 });
-
-export type SavedSections = Awaited<ReturnType<typeof readSections>>;
 
 function snapshot(
   rows: NonNullable<Awaited<ReturnType<typeof api.wellbore.get>>["data"]>,

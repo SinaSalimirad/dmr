@@ -2,11 +2,11 @@ import { type Section, wellboreSchema } from "@dmr/validations/wellbore";
 import { useForm } from "@tanstack/react-form";
 import { useEffect, useState } from "react";
 import {
-  type SavedSections,
   SectionConflictError,
   SectionValidationError,
   useSaveSections,
 } from "./queries";
+import type { SavedSections } from "./type/wellbore";
 
 const empty: SavedSections = { sections: [], versions: {} };
 
@@ -98,4 +98,3 @@ export function useWellboreForm(
   }
   return { form, notice, discard, loadDraft, baseline };
 }
-export type WellboreForm = ReturnType<typeof useWellboreForm>["form"];

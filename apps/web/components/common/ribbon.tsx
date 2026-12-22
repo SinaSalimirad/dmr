@@ -108,6 +108,14 @@ export function Ribbon() {
             value={tab}
             className={cn("px-4 py-2", compact ? "min-h-12" : "min-h-23.75")}
           >
+            {tab === "Mud" && (
+              <Link
+                href="/mud-pits"
+                className="inline-flex rounded px-3 py-2 text-sm font-medium text-blue-600 hover:bg-muted"
+              >
+                Mud Pits & Systems
+              </Link>
+            )}
             {tab === "Geometry" && (
               <div className="w-fit">
                 <Link

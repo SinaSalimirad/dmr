@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-table";
 import { Check, Layers, Plus, Trash2, Undo2 } from "lucide-react";
 import { Reorder } from "motion/react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -32,7 +32,15 @@ const columns = [
   })),
 ];
 
-export default function Wellbore() {
+export default function WellborePage() {
+  return (
+    <Suspense fallback={<p className="p-3 sm:p-6">Loading sections…</p>}>
+      <Wellbore />
+    </Suspense>
+  );
+}
+
+function Wellbore() {
   "use no memo";
   const [selection, setSelection] = useState<RowSelectionState>({});
   const localDraft = useQuery(localDraftQuery);
