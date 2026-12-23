@@ -7,7 +7,7 @@ import { useMudPits } from "./_hooks/use-mud-pits";
 export default function Page() {
   const [date, setDate] = useReportDate();
   const query = useMudPits(date);
-  if (query.error)
+  if (query.error && !query.data)
     return (
       <div className="p-6">
         {query.error.message}{" "}
@@ -15,11 +15,5 @@ export default function Page() {
       </div>
     );
   if (!query.data) return <p className="p-6">Loading mud pits…</p>;
-  return (
-    <MudPitsEditor
-      key={date + query.data.revision}
-      data={query.data}
-      select={setDate}
-    />
-  );
+  return <MudPitsEditor key={date} data={query.data} select={setDate} />;
 }

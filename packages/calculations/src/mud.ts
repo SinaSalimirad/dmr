@@ -83,3 +83,32 @@ export function pitTotals(rows: readonly PitReading[]) {
       : null,
   };
 }
+
+// On-loop volume is part of active inventory, never a separate tank.
+export function surfaceInventory(rows: readonly PitReading[]) {
+  const totals = pitTotals(rows);
+  const capacity = rows.length
+    ? sumKnown(
+        rows.map((r) => positive(r.pit_capacity, "capacity")),
+        "capacity",
+      )
+    : null;
+  // Sum in the same order as capacity, including for completely full pits.
+  const occupied = rows.length
+    ? sumKnown(
+        rows.map((r) => r.volume),
+        "occupied",
+      )
+    : null;
+  const usage =
+    capacity !== null && occupied !== null
+      ? tank(occupied, capacity, null)
+      : null;
+  return {
+    ...totals,
+    capacity,
+    occupied,
+    free: usage?.free ?? null,
+    used: usage?.fill ?? null,
+  };
+}

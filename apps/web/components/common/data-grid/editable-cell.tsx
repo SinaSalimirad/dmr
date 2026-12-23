@@ -1,5 +1,11 @@
 import { Tooltip } from "@base-ui/react/tooltip";
-import { type RefObject, useCallback, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import {
   Select,
   SelectContent,
@@ -23,6 +29,8 @@ export function EditableCell<T extends { id: string }>({
   col,
   width,
   display,
+  control,
+  copyValue,
   error,
   editing,
   activate,
@@ -35,15 +43,22 @@ export function EditableCell<T extends { id: string }>({
   index: number;
   col: number;
   width: number;
-  display: string;
+  display: ReactNode;
+  copyValue?: string;
+  control?: (
+    open: boolean,
+    setOpen: (v: boolean) => void,
+    search: string,
+  ) => ReactNode;
   error?: string;
   editing: RefObject<boolean>;
-  activate: () => void;
+  activate?: () => void;
   change: (value: string | null) => void;
   paste: (text: string) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const cell = useRef<HTMLTableCellElement>(null);
   const raw = String(row[column.id] ?? "");
   const disabled = column.disabled?.(row);
@@ -100,14 +115,18 @@ export function EditableCell<T extends { id: string }>({
       aria-disabled={!!disabled}
       aria-describedby={errorId}
       onFocus={activate}
-      onDoubleClick={column.options ? undefined : () => begin(raw)}
+      onDoubleClick={column.options || control ? undefined : () => begin(raw)}
       onCopy={(e) => {
-        if (draft === null) {
+        if (draft === null && !open) {
           e.preventDefault();
-          e.clipboardData.setData("text/plain", disabled ? "" : raw);
+          e.clipboardData.setData(
+            "text/plain",
+            copyValue ?? (disabled ? "" : raw),
+          );
         }
       }}
       onPaste={(e) => {
+        if (open) return;
         const text = e.clipboardData.getData("text/plain");
         if (draft === null || /[\t\n]/.test(text)) {
           e.preventDefault();
@@ -122,7 +141,7 @@ export function EditableCell<T extends { id: string }>({
         )
           return;
         if (
-          column.options &&
+          (column.options || control) &&
           !disabled &&
           (e.key === " " ||
             e.key === "F2" ||
@@ -130,6 +149,7 @@ export function EditableCell<T extends { id: string }>({
         ) {
           e.preventDefault();
           e.stopPropagation();
+          setSearch("");
           setOpen(true);
           return;
         }
@@ -155,7 +175,7 @@ export function EditableCell<T extends { id: string }>({
             e.preventDefault();
             if (draft !== null && e.target instanceof HTMLInputElement)
               finish(e.target.value);
-            if (column.options) e.stopPropagation();
+            if (column.options || control) e.stopPropagation();
             target.focus();
           } else if (key !== "Tab") {
             e.preventDefault();
@@ -169,7 +189,11 @@ export function EditableCell<T extends { id: string }>({
           change(null);
         } else if (key === "F2" || key.length === 1) {
           e.preventDefault();
-          if (column.options && key.length === 1 && key !== " ") {
+          if (control) {
+            e.stopPropagation();
+            setSearch(key);
+            setOpen(true);
+          } else if (column.options && key.length === 1 && key !== " ") {
             const option = column.options.find((v) =>
               v.startsWith(key.toLowerCase()),
             );
@@ -179,7 +203,16 @@ export function EditableCell<T extends { id: string }>({
         }
       }}
     >
-      {column.options && !disabled ? (
+      {control && !disabled ? (
+        control(
+          open,
+          (v) => {
+            setOpen(v);
+            if (!v) setSearch("");
+          },
+          search,
+        )
+      ) : column.options && !disabled ? (
         <Select
           value={raw}
           open={open}
@@ -214,12 +247,14 @@ export function EditableCell<T extends { id: string }>({
         </Select>
       ) : draft !== null ? (
         <input
-          className="w-full bg-transparent p-[3px] text-inherit [text-align:inherit] outline-none"
+          className="w-full bg-transparent p-0.75 text-inherit [text-align:inherit] outline-none"
           {...editor}
           ref={focusInput}
         />
       ) : (
-        <span className="block truncate">{disabled ? "—" : display}</span>
+        <span className="block truncate">
+          {disabled && copyValue === undefined ? "—" : display}
+        </span>
       )}
       {error && (
         <span className="sr-only" id={errorId}>

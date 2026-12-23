@@ -16,7 +16,8 @@ export function pasteRows<T extends object>(
   start: number,
   left: number,
   text: string,
-  validate: (row: T) => string | undefined,
+  validate: (row: T, index: number) => string | undefined,
+  assign?: (row: T, column: Column<T>, value: string | null) => void,
 ) {
   const next = rows.slice();
   const lines = text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
@@ -38,9 +39,11 @@ export function pasteRows<T extends object>(
       );
       if (column.options && !parsed)
         throw Error(`Choose a valid ${column.label}.`);
-      Object.assign(row, { [column.id]: parsed ?? (value || null) });
+      const nextValue = parsed ?? (value || null);
+      if (assign) assign(row, column, nextValue);
+      else Object.assign(row, { [column.id]: nextValue });
     }
-    const message = validate(row);
+    const message = validate(row, index);
     if (message) throw Error(`Row ${index + 1} · ${message}`);
     next[index] = row;
   }

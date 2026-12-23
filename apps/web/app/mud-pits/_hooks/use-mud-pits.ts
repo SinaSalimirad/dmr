@@ -2,6 +2,8 @@ import type { MudChange } from "@dmr/validations/mud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
+import { isConflict } from "../_lib/readings";
+export class RevisionConflict extends Error {}
 async function load(date: string) {
   const { data, error } = await api.mud.get({ query: { date } });
   if (error)
@@ -24,7 +26,10 @@ export function useMudPits(date: string) {
   });
 }
 
-export function useSaveMudPits(data: MudData, onSaved: () => void) {
+export function useSaveMudPits(
+  data: MudData,
+  onSaved: (next: MudData) => void,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (change: MudChange) => {
@@ -35,17 +40,22 @@ export function useSaveMudPits(data: MudData, onSaved: () => void) {
       });
       if (result.error) {
         const v = result.error.value;
-        throw new Error(
+        const message =
           typeof v === "object" && v && "message" in v
             ? String(v.message)
-            : "Check fields and selected system.",
-        );
+            : "Save failed. Check your connection and readings.";
+        if (isConflict(result.error.status, message))
+          throw new RevisionConflict(
+            "These readings were changed elsewhere. Reload the latest version before saving.",
+          );
+        throw new Error(message);
       }
       return result.data;
     },
-    onSuccess: (next) => {
-      onSaved();
+    onSuccess: async (next) => {
+      await client.cancelQueries({ queryKey: ["mud", data.date] });
       client.setQueryData(["mud", data.date], next);
+      onSaved(next);
       client.invalidateQueries({ queryKey: ["hydraulics", data.date] });
     },
   });
