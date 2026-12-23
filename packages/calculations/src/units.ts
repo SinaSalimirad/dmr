@@ -65,3 +65,7 @@ export function toCubicMetersPerSecond(
     "flowRate",
   );
 }
+
+export function toBarrelsPerMinute(gpm: number | null) {
+  return gpm === null ? null : gpm / GALLONS_PER_BARREL;
+}

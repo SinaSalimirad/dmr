@@ -6,13 +6,7 @@ import { useMudReadings } from "../_hooks/use-mud-readings";
 import { Management } from "./management";
 import { Inventory, Loop, Summary } from "./overview";
 import { ReadingsTable } from "./readings-table";
-export function MudPitsEditor({
-  data: latest,
-  select,
-}: {
-  data: MudData;
-  select: (date: string) => void;
-}) {
+export function MudPitsEditor({ data: latest }: { data: MudData }) {
   const {
     data,
     rows,
@@ -147,16 +141,6 @@ export function MudPitsEditor({
           {...{ rows, editing, dirty, commit, manage, message, missing }}
           details={result.details}
           systems={data.systems}
-          date={data.date}
-          select={(date) => {
-            if (
-              date !== data.date &&
-              (!dirty || confirm("Discard daily edits and change report date?"))
-            ) {
-              discard();
-              select(date);
-            }
-          }}
         />
       </div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { history } from "@/components/common/data-grid/grid";
 import { useEquipment } from "@/hooks/use-hydraulics";
+import { useReportDateGuard } from "@/hooks/use-report-date";
 import type { Panel } from "../_components/management";
 import { evaluate, initialRows, type Reading } from "../_lib/readings";
 import { type MudData, RevisionConflict, useSaveMudPits } from "./use-mud-pits";
@@ -62,14 +63,20 @@ export function useMudReadings(latest: MudData) {
   function undo(redo = false) {
     commit(redo ? stack.redo(rows) : stack.undo(rows), false);
   }
-  function save() {
-    if (dirty && !busy && !conflict && result.change)
-      mutation.mutate(result.change);
+  async function save() {
+    if (!dirty || busy || conflict || !result.change) return false;
+    try {
+      await mutation.mutateAsync(result.change);
+      return true;
+    } catch {
+      return false;
+    }
   }
   function discard() {
     mutation.reset();
     reset(latest);
   }
+  useReportDateGuard({ dirty, busy: busy || !!panel, save, discard });
   useEffect(() => {
     if (
       !dirty &&

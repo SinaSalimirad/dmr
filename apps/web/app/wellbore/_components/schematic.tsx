@@ -1,5 +1,5 @@
 import { Expand, Scan, Tags } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { label } from "@/components/common/data-grid/grid";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -7,11 +7,23 @@ import { depthY, fmt, type preview } from "../_lib/model";
 import { card, cardFooter, cardHeader, cardTitle } from "./styles";
 
 export function Schematic({
+  overlay,
   data,
   active,
   select,
 }: {
-  data: ReturnType<typeof preview>;
+  data: Pick<ReturnType<typeof preview>, "geometry" | "bit" | "td"> & {
+    errors?: { size: number };
+  };
+  overlay?: {
+    controls: ReactNode;
+    marks: { id: string; md: number; title: string }[];
+    draw: (
+      y: (md: number) => number,
+      scale: number,
+      choose: (id: string) => void,
+    ) => ReactNode;
+  };
   active?: string;
   select: (id: string) => void;
 }) {
@@ -21,7 +33,12 @@ export function Schematic({
   const { geometry, td, bit } = data;
   const intervals = geometry
     .flatMap((r) =>
-      r.top_md !== null && r.bottom_md !== null && r.bore_diameter !== null
+      r.top_md !== null &&
+      r.bottom_md !== null &&
+      r.bore_diameter !== null &&
+      r.bore_diameter > 0 &&
+      r.bottom_md > r.top_md &&
+      r.top_md >= 0
         ? [
             {
               id: r.id,
@@ -37,7 +54,10 @@ export function Schematic({
     .sort((a, b) => (b.od ?? b.bore) - (a.od ?? a.bore));
   const max = Math.max(td ?? 0, bit ?? 0, ...intervals.map((i) => i.bottom));
   const scale = 53 / Math.max(1, ...intervals.map((i) => i.od ?? i.bore));
-  const height = Math.max(432, 150 + intervals.length * 39);
+  const height = Math.max(
+    432,
+    150 + (intervals.length + (overlay?.marks.length ?? 0)) * 39,
+  );
   const y = (md: number) => depthY(md, max, height);
   const marks = intervals.map((i) => ({
     id: i.id,
@@ -52,6 +72,7 @@ export function Schematic({
   }));
   if (bit !== null) marks.push({ id: "bit", md: bit, title: "Bit", x: 159 });
   if (td !== null) marks.push({ id: "td", md: td, title: "TD", x: 150 });
+  if (overlay) marks.push(...overlay.marks.map((m) => ({ ...m, x: 150 })));
   marks.sort((a, b) => a.md - b.md);
   let last = 6;
   const annotations = marks.map((m, i) => {
@@ -71,6 +92,7 @@ export function Schematic({
         <header className={cardHeader}>
           <h3 className={cardTitle}>Well schematic</h3>
           <div className="flex">
+            {overlay?.controls}
             <Button
               size="icon-sm"
               variant="ghost"
@@ -143,7 +165,7 @@ export function Schematic({
               viewBox={`0 0 340 ${height}`}
               aria-label="Measured depth schematic"
             >
-              <title>Current actual well intervals</title>
+              <title>Actual well intervals</title>
               <path
                 d={`M60 36V${height - 40} M60 36H213`}
                 stroke="currentColor"
@@ -179,9 +201,10 @@ export function Schematic({
                   <g
                     key={i.id}
                     role="button"
-                    tabIndex={0}
+                    aria-hidden={overlay ? true : undefined}
+                    tabIndex={overlay ? undefined : 0}
                     aria-label={label(i.type)}
-                    aria-pressed={selected}
+                    aria-pressed={overlay ? undefined : selected}
                     onClick={() => choose(i.id)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
@@ -189,12 +212,11 @@ export function Schematic({
                         choose(i.id);
                       }
                     }}
-                    className="cursor-pointer"
+                    className={
+                      overlay ? "pointer-events-none" : "cursor-pointer"
+                    }
                   >
-                    <title>
-                      {label(i.type)} · {fmt(i.bore)} in · {fmt(i.top)}–
-                      {fmt(i.bottom)} ft
-                    </title>
+                    <title>{`${label(i.type)} · ${fmt(i.bore)} in · ${fmt(i.top)}–${fmt(i.bottom)} ft`}</title>
                     <rect
                       x={150 - radius}
                       y={top}
@@ -214,7 +236,7 @@ export function Schematic({
                           <rect
                             x={radius}
                             y={top}
-                            width={outside - radius}
+                            width={Math.max(0, outside - radius)}
                             height={bottom - top}
                             fillOpacity=".65"
                           />
@@ -236,9 +258,11 @@ export function Schematic({
                 strokeDasharray="5 5"
                 pointerEvents="none"
               />
+              {overlay?.draw(y, scale, choose)}
               {bit !== null && (
                 <path
                   d={`M141 ${y(bit) - 8}h18l-3 8h-12Z`}
+                  pointerEvents="none"
                   fill="var(--success)"
                 />
               )}
@@ -253,6 +277,7 @@ export function Schematic({
                 annotations.map((m) => (
                   <g
                     key={m.id}
+                    pointerEvents="none"
                     fill={
                       m.id === active
                         ? "var(--primary)"
@@ -282,7 +307,7 @@ export function Schematic({
             Enter top MD, bottom MD and bore to draw the well.
           </p>
         )}
-        {(intervals.length < geometry.length || data.errors.size > 0) && (
+        {(intervals.length < geometry.length || !!data.errors?.size) && (
           <p className="px-4 py-2 text-subtle">
             Incomplete or invalid sections are omitted. Check MD and bore.
           </p>
@@ -298,7 +323,11 @@ export function Schematic({
     );
   }
   return (
-    <aside className="min-w-0 min-[1151px]:sticky min-[1151px]:top-3">
+    <aside
+      className={
+        overlay ? "min-w-0" : "min-w-0 min-[1151px]:sticky min-[1151px]:top-3"
+      }
+    >
       {panel(false)}
       <dialog
         className="m-auto w-[min(94vw,680px)] rounded-xl backdrop:bg-black/40"

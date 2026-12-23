@@ -53,6 +53,7 @@ export type {
   WellboreInput,
   WellboreSectionInput,
 } from "./types";
+export { toBarrelsPerMinute } from "./units";
 export {
   type BoreInterval,
   calculateWellbore,

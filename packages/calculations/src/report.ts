@@ -1,4 +1,3 @@
-import { ENGINEERING_CONSTANTS } from "@dmr/constants";
 import { resolveCirculation } from "./circulation";
 import { calculateDrillString } from "./drill-string";
 import { CalculationError, sumKnown } from "./errors";
@@ -7,7 +6,7 @@ import { toCirculationInput } from "./hydraulics-inputs";
 import { circulation, type PitReading, pitTotals } from "./mud";
 import { calculatePumps } from "./pump";
 import { toWellboreInputs } from "./section-inputs";
-import { toCubicMetersPerSecond } from "./units";
+import { toBarrelsPerMinute, toCubicMetersPerSecond } from "./units";
 import { calculateWellbore } from "./wellbore";
 
 export function calculateReport(
@@ -111,7 +110,7 @@ export function calculateReport(
     totalStrokes: bottomsUp
       ? attempt(() => sumKnown(bottomsUp.pumpStrokes, "strokes"))
       : null,
-    flowBpm: q === null ? null : q / ENGINEERING_CONSTANTS.GALLONS_PER_BARREL,
+    flowBpm: toBarrelsPerMinute(q),
     flowM3s: q === null ? null : toCubicMetersPerSecond(q),
     holeBit: bore?.holeVolumeToBitDepthBbl ?? null,
     holeTD: full?.holeVolumeToTotalDepthBbl ?? null,

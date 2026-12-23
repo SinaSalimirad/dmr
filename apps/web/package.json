@@ -11,9 +11,9 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@dmr/calculations": "workspace:*",
     "@animate-ui/react": "^2.5.1",
     "@base-ui/react": "^1.10.0",
+    "@dmr/calculations": "workspace:*",
     "@dmr/constants": "workspace:*",
     "@dmr/validations": "workspace:*",
     "@elysiajs/eden": "^1.4.9",
@@ -27,6 +27,7 @@
     "motion": "^15.0.3",
     "next": "16.5.3",
     "react": "19.3.1",
+    "react-day-picker": "9",
     "react-dom": "19.3.1",
     "tailwind-merge": "^3.3.1"
   },

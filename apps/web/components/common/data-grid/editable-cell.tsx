@@ -34,6 +34,7 @@ export function EditableCell<T extends { id: string }>({
   error,
   editing,
   activate,
+  preview,
   change,
   paste,
 }: {
@@ -53,6 +54,7 @@ export function EditableCell<T extends { id: string }>({
   error?: string;
   editing: RefObject<boolean>;
   activate?: () => void;
+  preview?: (value: string | undefined) => void;
   change: (value: string | null) => void;
   paste: (text: string) => void;
 }) {
@@ -76,11 +78,13 @@ export function EditableCell<T extends { id: string }>({
     if (disabled) return;
     editing.current = true;
     setDraft(value);
+    preview?.(value);
   }
   function finish(value?: string) {
     if (!editing.current) return;
     editing.current = false;
     setDraft(null);
+    preview?.(undefined);
     if (value !== undefined && value !== raw) change(value.trim() || null);
   }
   function cancel() {
@@ -93,6 +97,8 @@ export function EditableCell<T extends { id: string }>({
     "aria-describedby": errorId,
     "aria-label": name,
     defaultValue: draft ?? raw,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+      preview?.(e.currentTarget.value),
     onBlur: (e: React.FocusEvent<HTMLInputElement>) =>
       finish(e.currentTarget.value),
   };

@@ -20,6 +20,7 @@ export function useEquipment(date: string) {
     queryFn: () => load(date),
   });
 }
+export class HydraulicConflict extends Error {}
 export function useSaveHydraulics(day: Day) {
   const client = useQueryClient();
   return useMutation({
@@ -29,6 +30,8 @@ export function useSaveHydraulics(day: Day) {
         revision: day.revision,
         change,
       });
+      if (error?.status === 409)
+        throw new HydraulicConflict("Data changed. Discard edits and reload.");
       if (error)
         throw Error(
           error.value &&

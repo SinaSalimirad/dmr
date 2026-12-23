@@ -10,7 +10,8 @@ import { focusCell } from "@/components/common/data-grid/editable-cell";
 import { history } from "@/components/common/data-grid/grid";
 import { Button } from "@/components/ui/button";
 import { useEquipment } from "@/hooks/use-hydraulics";
-import { useReportDate } from "@/hooks/use-report-date";
+import { useReportDate, useReportDateGuard } from "@/hooks/use-report-date";
+import { reportDate } from "@/lib/report-date";
 import { cn } from "@/lib/utils";
 import { localDraftQuery, sectionsQuery } from "../_hooks/use-sections";
 import { useWellboreForm } from "../_hooks/use-wellbore-form";
@@ -72,7 +73,7 @@ export function WellboreWorkspace() {
     setActive(row.id);
     requestAnimationFrame(() => focusCell(row.id));
   }
-  function save() {
+  async function save() {
     if (form.state.isSubmitting || form.state.isDefaultValue || !saved.data)
       return;
     if (!wellboreSchema.safeParse(form.state.values).success) {
@@ -81,8 +82,17 @@ export function WellboreWorkspace() {
         ?.focus();
       return;
     }
-    void form.handleSubmit();
+    await form.handleSubmit();
   }
+  useReportDateGuard({
+    busy,
+    dirty,
+    discard,
+    save: async () => {
+      await save();
+      return form.state.isDefaultValue;
+    },
+  });
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (!(e.ctrlKey || e.metaKey) || busy || !saved.data) return;
@@ -157,7 +167,8 @@ export function WellboreWorkspace() {
       </header>
       <Summary data={data} />
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <strong>Current well geometry</strong> · Operating inputs {date}
+        <strong>Current well geometry</strong> · Operating inputs{" "}
+        {date && reportDate(date)}
         {day.isError ? (
           <button type="button" onClick={() => day.refetch()}>
             Retry operating inputs

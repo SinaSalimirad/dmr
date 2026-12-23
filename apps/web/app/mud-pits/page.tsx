@@ -5,7 +5,7 @@ import { MudPitsEditor } from "./_components/editor";
 import { useMudPits } from "./_hooks/use-mud-pits";
 
 export default function Page() {
-  const [date, setDate] = useReportDate();
+  const [date] = useReportDate();
   const query = useMudPits(date);
   if (query.error && !query.data)
     return (
@@ -14,6 +14,7 @@ export default function Page() {
         <Button onClick={() => query.refetch()}>Retry</Button>
       </div>
     );
-  if (!query.data) return <p className="p-6">Loading mud pits…</p>;
-  return <MudPitsEditor key={date} data={query.data} select={setDate} />;
+  if (!query.data || query.data.date !== date)
+    return <p className="p-6">Loading mud pits…</p>;
+  return <MudPitsEditor key={date} data={query.data} />;
 }

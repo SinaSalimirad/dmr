@@ -1,23 +1,38 @@
-import { useEffect, useState } from "react";
+"use client";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useSyncExternalStore,
+} from "react";
+import type { createReportDateStore, DateGuard } from "@/lib/report-date-store";
 
+export const ReportDateContext = createContext<ReturnType<
+  typeof createReportDateStore
+> | null>(null);
+function useStore() {
+  const store = useContext(ReportDateContext);
+  if (!store) throw Error("ReportDateProvider is required.");
+  return store;
+}
+export function useReportDateState() {
+  const store = useStore();
+  const state = useSyncExternalStore(
+    store.subscribe,
+    store.snapshot,
+    store.serverSnapshot,
+  );
+  const { request, shift, today, resolve } = store;
+  return { ...state, request, shift, today, resolve };
+}
 export function useReportDate() {
-  const [date, set] = useState("");
-  useEffect(() => {
-    const d = new Date();
-    set(
-      sessionStorage.getItem("dmr:report-date") ||
-        new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-          .toISOString()
-          .slice(0, 10),
-    );
-  }, []);
-  return [
-    date,
-    (value: string) => {
-      if (value) {
-        sessionStorage.setItem("dmr:report-date", value);
-        set(value);
-      }
-    },
-  ] as const;
+  const { date, request } = useReportDateState();
+  return [date, request] as const;
+}
+export function useReportDateGuard(guard: DateGuard) {
+  const store = useStore();
+  useLayoutEffect(() => {
+    store.setGuard(guard);
+  });
+  useLayoutEffect(() => () => store.setGuard(), [store]);
 }

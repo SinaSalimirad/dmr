@@ -3,7 +3,6 @@ import {
   type RowSelectionState,
   useReactTable,
 } from "@tanstack/react-table";
-import { CalendarDays } from "lucide-react";
 import { type RefObject, useState } from "react";
 import { EditableCell } from "@/components/common/data-grid/editable-cell";
 import {
@@ -40,8 +39,6 @@ const headings = [
 const check = "size-[15px] align-middle accent-primary";
 const badge = "rounded border border-border bg-background px-1.5 py-0.5";
 export function ReadingsTable({
-  date,
-  select,
   rows,
   systems,
   details,
@@ -52,8 +49,6 @@ export function ReadingsTable({
   message,
   missing,
 }: {
-  date: string;
-  select: (d: string) => void;
   rows: Reading[];
   systems: System[];
   details: ReturnType<typeof inspect>[];
@@ -75,11 +70,6 @@ export function ReadingsTable({
     onRowSelectionChange: set,
   });
   const count = rows.filter((r) => r.status === "active" && r.in_loop).length;
-  const formatted = new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
   return (
     <article
       className={cn(
@@ -89,20 +79,6 @@ export function ReadingsTable({
     >
       <header className={header}>
         <h3 className={title}>Daily readings</h3>
-        <label className="relative flex items-center gap-2 rounded-md border border-border px-3 py-2 font-medium focus-within:ring-2 focus-within:ring-primary">
-          <CalendarDays size={15} className="text-subtle" />
-          {formatted}
-          <input
-            aria-label="Report date"
-            type="date"
-            className="absolute inset-0 size-full cursor-pointer opacity-0"
-            value={date}
-            onClick={(e) => e.currentTarget.showPicker?.()}
-            onChange={(e) => {
-              if (e.target.value) select(e.target.value);
-            }}
-          />
-        </label>
       </header>
       <Table
         aria-label="Daily readings"

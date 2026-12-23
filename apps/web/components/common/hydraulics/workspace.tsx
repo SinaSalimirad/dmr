@@ -2,11 +2,8 @@
 import {
   type BhaDraft,
   calculateReport,
-  calculateTriplexPump,
   type OperatingDraft,
-  type PumpDraft,
   toolTypes,
-  toPumpInputs,
   validateBha,
   validateOperating,
   validatePump,
@@ -31,8 +28,8 @@ import {
   useEquipment,
   useSaveHydraulics,
 } from "@/hooks/use-hydraulics";
-import { useReportDate } from "@/hooks/use-report-date";
-import { newBha, newComponent, newPump } from "./drafts";
+import { useReportDate, useReportDateGuard } from "@/hooks/use-report-date";
+import { newBha, newComponent } from "./drafts";
 
 function useGrid<T extends { id: string }>(data: T[], labels: string[]) {
   return useReactTable({
@@ -44,9 +41,7 @@ function useGrid<T extends { id: string }>(data: T[], labels: string[]) {
 }
 const titles = {
   bha: "Bottom Hole Assembly",
-  pumps: "Mud Pumps",
   operating: "Drill String",
-  results: "Hydraulics",
 };
 type Area = keyof typeof titles;
 const field =
@@ -126,129 +121,102 @@ function geometry(
   ));
 }
 export function Workspace({ area }: { area: Area }) {
-  const [date, select] = useReportDate();
+  const [date] = useReportDate();
   const q = useEquipment(date);
-  if (q.error)
+  if (q.error && !q.data)
     return (
       <p className="p-6">
         {q.error.message} <Button onClick={() => q.refetch()}>Retry</Button>
       </p>
     );
-  if (!q.data) return <p className="p-6">Loading hydraulics…</p>;
-  return (
-    <Editor
-      key={date + q.data.revision}
-      area={area}
-      day={q.data}
-      select={select}
-    />
-  );
+  if (!q.data || q.data.date !== date)
+    return <p className="p-6">Loading hydraulics…</p>;
+  return <Editor key={date + q.data.revision} area={area} day={q.data} />;
 }
-function Editor({
-  area,
-  day,
-  select,
-}: {
-  area: Area;
-  day: Day;
-  select: (date: string) => void;
-}) {
-  const data = day.snapshot;
-  const [source, setSource] = useState("");
+function Editor({ area, day }: { area: Area; day: Day }) {
   const save = useSaveHydraulics(day);
-  const [dirty, mark] = useState(false);
   return (
     <main className="mx-auto max-w-[1500px] space-y-4 p-5">
       <HydraulicLinks />
-      <label className="flex items-center gap-3">
-        {day.well} · Report date
-        <input
-          className="rounded border p-2"
-          type="date"
-          disabled={dirty || save.isPending}
-          value={day.date}
-          onChange={(e) => select(e.target.value)}
-        />
-      </label>
+      <p>{day.well}</p>
       {save.error && (
         <p role="alert">
           {save.error.message}{" "}
           <Button onClick={() => location.reload()}>Reload</Button>
         </p>
       )}
-      {data ? (
-        <Form area={area} day={day} data={data} mark={mark} save={save} />
+      {day.snapshot ? (
+        <Form area={area} day={day} data={day.snapshot} save={save} />
       ) : (
-        <fieldset
-          disabled={save.isPending}
-          className="space-y-4 rounded-lg border p-5"
-        >
-          <h1 className="text-xl font-semibold">
-            {titles[area]} · No hydraulic inputs for this date
-          </h1>
-          <p>
-            Create a snapshot from current Wellbore only after confirming actual
-            MD in ft and bore diameter in inches. Daily pits are always read
-            from the selected date.
-          </p>
-          <Button
-            onClick={() => save.mutate({ area: "initialize", source: null })}
-          >
-            Confirm ft / in and copy current geometry
-          </Button>
-          <div className="flex flex-wrap items-center gap-3">
-            <label>
-              Copy equipment and geometry from{" "}
-              <input
-                type="date"
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-              />
-            </label>
-            <Button
-              variant="outline"
-              disabled={!source || source === day.date}
-              onClick={() => save.mutate({ area: "initialize", source })}
-            >
-              Copy date
-            </Button>
-          </div>
-        </fieldset>
+        <Empty area={area} day={day} save={save} />
       )}
     </main>
+  );
+}
+function Empty({
+  area,
+  day,
+  save,
+}: {
+  area: Area;
+  day: Day;
+  save: ReturnType<typeof useSaveHydraulics>;
+}) {
+  const [source, setSource] = useState("");
+  useReportDateGuard({ busy: save.isPending });
+  return (
+    <fieldset
+      disabled={save.isPending}
+      className="space-y-4 rounded-lg border p-5"
+    >
+      <h1 className="text-xl font-semibold">
+        {titles[area]} · No hydraulic inputs for this date
+      </h1>
+      <p>
+        Create a snapshot from current Wellbore only after confirming actual MD
+        in ft and bore diameter in inches. Daily pits are always read from the
+        selected date.
+      </p>
+      <Button onClick={() => save.mutate({ area: "initialize", source: null })}>
+        Confirm ft / in and copy current geometry
+      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <label>
+          Copy equipment and geometry from{" "}
+          <input
+            type="date"
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+          />
+        </label>
+        <Button
+          variant="outline"
+          disabled={!source || source === day.date}
+          onClick={() => save.mutate({ area: "initialize", source })}
+        >
+          Copy date
+        </Button>
+      </div>
+    </fieldset>
   );
 }
 function Form({
   area,
   day,
   data,
-  mark,
   save,
 }: {
   area: Area;
   day: Day;
   data: NonNullable<Day["snapshot"]>;
-  mark: (dirty: boolean) => void;
   save: ReturnType<typeof useSaveHydraulics>;
 }) {
   const [priorities, setPriorities] = useState(
     data.sections.map((s) => s.priority ?? 0),
   );
   const [bha, setBha] = useState<BhaDraft[]>(data.bha);
-  const [pumps, setPumps] = useState<PumpDraft[]>(data.pumps);
   const [operating, setOperating] = useState<OperatingDraft>(data.operating);
   const client = useQueryClient();
-  const pumpGrid = useGrid(pumps, [
-    "Model",
-    "Liner (in)",
-    "Stroke (in)",
-    "Efficiency (%)",
-    "SPM",
-    "On loop",
-    "gal/stk",
-    "gpm",
-    "Order",
-  ]);
   const toolGrid = useGrid(bha, [
     "Tool · surface to bit",
     "Geometry",
@@ -259,10 +227,9 @@ function Form({
   ]);
   const dirty =
     priorities.some((v, i) => v !== (data.sections[i].priority ?? 0)) ||
-    JSON.stringify([bha, pumps, operating]) !==
-      JSON.stringify([data.bha, data.pumps, data.operating]);
+    JSON.stringify([bha, operating]) !==
+      JSON.stringify([data.bha, data.operating]);
   useEffect(() => {
-    mark(dirty);
     if (!dirty) return;
     function warn(e: BeforeUnloadEvent) {
       e.preventDefault();
@@ -284,7 +251,7 @@ function Form({
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("click", guard, true);
     };
-  }, [dirty, mark]);
+  }, [dirty]);
 
   const validation: string[] = [];
   function check<T>(
@@ -296,17 +263,32 @@ function Form({
     return result.value ? [result.value] : [];
   }
   const tools = bha.flatMap((b, i) => check(validateBha(b), `Tool ${i + 1}`));
-  const equipment = pumps.flatMap((p, i) =>
+  const equipment = data.pumps.flatMap((p, i) =>
     check(validatePump(p), `Pump ${i + 1}`),
   );
   const [value] = check(validateOperating(operating), "Operating");
   if (priorities.some((n) => !Number.isSafeInteger(n)))
     validation.push("Use whole numbers for priorities.");
-  function submit() {
-    if (area === "operating") save.mutate({ area, value, priorities });
-    if (area === "bha") save.mutate({ area, rows: tools });
-    if (area === "pumps") save.mutate({ area, rows: equipment });
+  function discard() {
+    setBha(data.bha);
+    setOperating(data.operating);
+    setPriorities(data.sections.map((s) => s.priority ?? 0));
+    save.reset();
   }
+  async function submit() {
+    if (!dirty || validation.length || save.isPending) return false;
+    try {
+      await save.mutateAsync(
+        area === "operating"
+          ? { area, value, priorities }
+          : { area, rows: tools },
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  useReportDateGuard({ dirty, busy: save.isPending, save: submit, discard });
   const r = dirty
     ? validation.length
       ? null
@@ -325,7 +307,6 @@ function Form({
         )
     : day.report;
   const ds = r?.drillString;
-  const routed = equipment.filter((p) => p.routed);
   const opLabels = {
     bit_depth: "Bit MD (ft)",
     total_depth: "Total MD (ft)",
@@ -352,32 +333,18 @@ function Form({
               + Tool
             </Button>
           )}
-          {area === "pumps" && (
-            <Button
-              variant="outline"
-              onClick={() => setPumps([...pumps, newPump()])}
-            >
-              + Triplex pump
-            </Button>
-          )}
           <Button
             variant="outline"
             onClick={() => {
-              setBha(data.bha);
-              setOperating(data.operating);
-              setPumps(data.pumps);
-              setPriorities(data.sections.map((s) => s.priority ?? 0));
-              save.reset();
+              discard();
               client.invalidateQueries({ queryKey: ["hydraulics"] });
             }}
           >
             {dirty ? "Discard" : "Refresh"}
           </Button>
-          {area !== "results" && (
-            <Button disabled={!dirty || !!validation.length} onClick={submit}>
-              Save changes
-            </Button>
-          )}
+          <Button disabled={!dirty || !!validation.length} onClick={submit}>
+            Save changes
+          </Button>
         </div>
       </div>
 
@@ -441,60 +408,6 @@ function Form({
             </label>
           ))}
         </div>
-      )}
-      {area === "pumps" && (
-        <Grid labels={pumpGrid.getAllColumns().map((c) => c.id)}>
-          {pumpGrid.getRowModel().rows.map(({ original: p, index: i }) => {
-            const checked = validatePump(p).value;
-            const output = checked
-              ? calculateTriplexPump(toPumpInputs([checked])[0])
-              : null;
-            return (
-              <TableRow key={p.id}>
-                {(
-                  [
-                    "model",
-                    "liner_diameter",
-                    "stroke_length",
-                    "efficiency_percent",
-                    "spm",
-                  ] as const
-                ).map((k) => (
-                  <TableCell key={k}>
-                    {input(k, p[k], (s) =>
-                      setPumps(
-                        pumps.map((x) => (x === p ? { ...p, [k]: s } : x)),
-                      ),
-                    )}
-                  </TableCell>
-                ))}
-                <TableCell>
-                  <input
-                    aria-label="Route pump to loop"
-                    type="checkbox"
-                    checked={p.routed}
-                    onChange={() =>
-                      setPumps(
-                        pumps.map((x) =>
-                          x === p ? { ...p, routed: !p.routed } : x,
-                        ),
-                      )
-                    }
-                  />
-                </TableCell>
-                <TableCell>{fmt(output?.actualGallonsPerStroke, 4)}</TableCell>
-                <TableCell>{fmt(output?.flowRateGpm)}</TableCell>
-                <TableCell>
-                  <Controls
-                    count={pumps.length}
-                    index={i}
-                    apply={(offset) => setPumps(move(pumps, i, offset))}
-                  />
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </Grid>
       )}
       {area === "bha" && (
         <Grid labels={toolGrid.getAllColumns().map((c) => c.id)}>
@@ -648,83 +561,6 @@ function Form({
               </div>
             ))}
           </div>
-          {area === "results" && (
-            <>
-              <p>
-                Flow {fmt(r.flowBpm)} bbl/min · {fmt(r.flowM3s, 6)} m³/s ·{" "}
-                {r.bottomsUp?.status.replace("_", " ")} · Bottoms Up{" "}
-                {fmt(r.bottomsUp?.hours, 4)} h · Total strokes{" "}
-                {fmt(r.totalStrokes, 0)}
-              </p>
-              <p>
-                Turnover {fmt(r.turnover.minutes)} min · Down + up{" "}
-                {fmt(r.inHole.minutes)} min · In hole {fmt(r.inHole.volume)} bbl
-                · Below bit {fmt(r.belowBit)} bbl
-              </p>
-              <p>
-                Hole at bit {fmt(r.holeBit)} bbl · Hole at TD {fmt(r.holeTD)}{" "}
-                bbl · SPP {fmt(data.operating.spp)} psi
-              </p>
-              <Grid
-                labels={[
-                  "Pump",
-                  "SPM",
-                  "Theoretical gal/stk",
-                  "Actual gal/stk",
-                  "Actual bbl/stk",
-                  "Flow (gpm)",
-                  "Bottoms up (strokes)",
-                ]}
-              >
-                {r.pumpSystem?.pumps.map((p, i) => (
-                  <TableRow key={routed[i].id}>
-                    <TableCell>
-                      {i + 1} · {routed[i].model}
-                    </TableCell>
-                    <TableCell>{fmt(p.spm)}</TableCell>
-                    <TableCell>
-                      {fmt(p.theoreticalGallonsPerStroke, 4)}
-                    </TableCell>
-                    <TableCell>{fmt(p.actualGallonsPerStroke, 4)}</TableCell>
-                    <TableCell>{fmt(p.actualBarrelsPerStroke, 5)}</TableCell>
-                    <TableCell>{fmt(p.flowRateGpm)}</TableCell>
-                    <TableCell>{fmt(r.bottomsUp?.pumpStrokes[i], 0)}</TableCell>
-                  </TableRow>
-                ))}
-              </Grid>
-              <Grid
-                labels={[
-                  "Top (ft)",
-                  "Bottom (ft)",
-                  "Bore (in)",
-                  "OD (in)",
-                  "bbl/ft",
-                  "Volume (bbl)",
-                  "Velocity (ft/min)",
-                  "m/s",
-                  "Return (min)",
-                ]}
-              >
-                {r.annularIntervals.map((x) => (
-                  <TableRow key={x.topMD}>
-                    <TableCell>{x.topMD}</TableCell>
-                    <TableCell>{x.bottomMD}</TableCell>
-                    <TableCell>{x.boreDiameter}</TableCell>
-                    <TableCell>{x.outerDiameter}</TableCell>
-                    <TableCell>{fmt(x.annularCapacityBblPerFt, 5)}</TableCell>
-                    <TableCell>{fmt(x.annularVolumeBbl)}</TableCell>
-                    <TableCell>
-                      {fmt(x.velocity?.annularVelocityFtPerMin)}
-                    </TableCell>
-                    <TableCell>
-                      {fmt(x.velocity?.annularVelocityMPerSecond, 4)}
-                    </TableCell>
-                    <TableCell>{fmt(x.returnMinutes, 4)}</TableCell>
-                  </TableRow>
-                ))}
-              </Grid>
-            </>
-          )}
           {area === "operating" && (
             <>
               <p>

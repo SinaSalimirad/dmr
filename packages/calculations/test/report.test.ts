@@ -8,7 +8,7 @@ import {
   type HydraulicsSnapshot,
   pitTotals,
   tank,
-} from "./src";
+} from "../src";
 
 const pit = {
   status: "active",
