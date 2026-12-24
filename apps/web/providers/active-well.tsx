@@ -1,7 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useReportDateState } from "@/hooks/use-report-date";
@@ -62,8 +61,13 @@ export function WellSelector() {
     </div>
   );
 }
-export function WellWorkspace({ children }: { children: ReactNode }) {
-  const path = usePathname();
+export function WellWorkspace({
+  children,
+  requireSelection = true,
+}: {
+  children: ReactNode;
+  requireSelection?: boolean;
+}) {
   const { query, wells, wellId } = useActiveWell();
   if (!query.data) {
     if (query.error || query.isPaused)
@@ -75,7 +79,7 @@ export function WellWorkspace({ children }: { children: ReactNode }) {
       );
     return <output className="block p-6">Loading wells…</output>;
   }
-  if (path === "/wells") return children;
+  if (!requireSelection) return children;
   if (!wellId)
     return (
       <section className="mx-auto max-w-lg space-y-4 p-8">

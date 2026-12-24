@@ -12,7 +12,7 @@ export async function listSections(id: string) {
     .select()
     .from(sections)
     .where(eq(sections.well_id, id))
-    .orderBy(sections.top_md, sections.id);
+    .orderBy(sections.sort_order, sections.top_md, sections.id);
 }
 
 export const insertSections = (rows: Row[]) =>
@@ -51,5 +51,5 @@ export async function changeSections(
     .select()
     .from(sections)
     .where(scope)
-    .orderBy(sections.top_md, sections.id);
+    .orderBy(sections.sort_order, sections.top_md, sections.id);
 }

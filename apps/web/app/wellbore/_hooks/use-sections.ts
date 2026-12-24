@@ -49,13 +49,15 @@ function snapshot(
   >,
 ) {
   const versions: Record<string, number> = {};
+  const positions: Record<string, number | null> = {};
   const sections: Section[] = rows.map(
-    ({ updated_at, created_at, well_id, ...section }) => {
+    ({ updated_at, created_at, well_id, sort_order, ...section }) => {
+      positions[section.id] = sort_order;
       versions[section.id] = new Date(updated_at).getTime();
       return section;
     },
   );
-  return { sections, versions };
+  return { sections, versions, positions };
 }
 
 export class SectionConflictError extends Error {}
@@ -85,12 +87,18 @@ export function useSaveSections() {
         originals.delete(id);
         if (
           original &&
+          before.positions[id] === index &&
           JSON.stringify(original) === JSON.stringify(rows[index])
         )
           return [];
         indexes.push(index);
         return [
-          { id, version: before.versions[id], ...wellbore.parse(fields) },
+          {
+            id,
+            version: before.versions[id],
+            sort_order: index,
+            ...wellbore.parse(fields),
+          },
         ];
       });
       const deleted = Array.from(originals.keys(), (id) => ({

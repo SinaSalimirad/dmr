@@ -15,6 +15,7 @@ export function SectionRow({
   select,
   activate,
   editing,
+  setLive,
   commit,
   errors,
   move,
@@ -27,6 +28,7 @@ export function SectionRow({
   select: () => void;
   activate: () => void;
   editing: RefObject<boolean>;
+  setLive: (row: Section | undefined) => void;
   commit: (next: Section[]) => void;
   errors: Map<string, string>;
   endDrag: () => void;
@@ -106,6 +108,13 @@ export function SectionRow({
             error={errors.get(row.id + key)}
             editing={editing}
             activate={activate}
+            preview={(value) =>
+              setLive(
+                value === undefined
+                  ? undefined
+                  : { ...row, [key]: value.trim() || null },
+              )
+            }
             change={(v) =>
               commit(
                 rows.map((r) => (r.id === row.id ? { ...r, [key]: v } : r)),

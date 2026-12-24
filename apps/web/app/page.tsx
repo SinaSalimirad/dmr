@@ -1,10 +1,13 @@
 import EngineeringLayout from "@/components/common/engineering-layout";
 import { Dashboard } from "@/components/dashboard/dashboard";
+import { WellWorkspace } from "@/providers/active-well";
 import "./overview.css";
 export default function Home() {
   return (
     <EngineeringLayout>
-      <Dashboard />
+      <WellWorkspace>
+        <Dashboard />
+      </WellWorkspace>
     </EngineeringLayout>
   );
 }

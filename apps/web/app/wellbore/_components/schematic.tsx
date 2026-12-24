@@ -57,6 +57,16 @@ export function Schematic({
         : [],
     )
     .sort((a, b) => (b.od ?? b.bore) - (a.od ?? a.bore));
+  const selected = !overlay && geometry.find((row) => row.id === active);
+  const incomplete = overlay
+    ? []
+    : geometry.flatMap((row) => {
+        const missing = [];
+        if (row.top_md === null) missing.push("Top MD");
+        if (row.bottom_md === null) missing.push("Bottom MD");
+        if (row.bore_diameter === null) missing.push("Bore");
+        return missing.length ? [{ row, missing }] : [];
+      });
   const range = overlay?.range;
   const min = range?.min ?? 0;
   const max =
@@ -154,6 +164,21 @@ export function Schematic({
             </Button>
           </div>
         </header>
+        {selected && (
+          <div className="flex flex-wrap gap-x-3 gap-y-1 px-5 pb-3 text-xs text-subtle tabular-nums">
+            <strong className="text-primary">
+              {label(selected.section_type)}
+            </strong>
+            <span>
+              MD {fmt(selected.top_md)}–{fmt(selected.bottom_md)} ft
+            </span>
+            <span>Bore {fmt(selected.bore_diameter)} in</span>
+            {selected.section_type !== "open_hole" &&
+              selected.outer_diameter !== null && (
+                <span>OD {fmt(selected.outer_diameter)} in</span>
+              )}
+          </div>
+        )}
         {intervals.length || range || (overlay && max > 0) ? (
           <div
             className={cn(
@@ -352,12 +377,31 @@ export function Schematic({
                 ))}
             </svg>
           </div>
-        ) : (
+        ) : !incomplete.length && !data.errors?.size ? (
           <p className="p-6 text-subtle">
-            Enter top MD, bottom MD and bore to draw the well.
+            Enter Top MD, Bottom MD and Bore to draw the well.
           </p>
+        ) : null}
+        {incomplete.length > 0 && (
+          <div className="grid gap-2 px-5 pb-4 text-xs text-subtle">
+            <strong>Complete actual geometry to draw these sections</strong>
+            {incomplete.map(({ row, missing }) => (
+              <button
+                key={row.id}
+                type="button"
+                className={cn(
+                  "text-left hover:underline",
+                  row.id === active && "text-primary",
+                )}
+                onClick={() => choose(row.id)}
+              >
+                {label(row.section_type)} · Enter {missing.join(" and ")}
+              </button>
+            ))}
+          </div>
         )}
-        {(intervals.length < geometry.length || !!data.errors?.size) && (
+        {(!!data.errors?.size ||
+          (overlay && intervals.length < geometry.length)) && (
           <p className="px-4 py-2 text-subtle">
             Incomplete or invalid sections are omitted. Check MD and bore.
           </p>

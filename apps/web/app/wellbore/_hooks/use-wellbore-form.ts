@@ -8,7 +8,7 @@ import {
   useSaveSections,
 } from "./use-sections";
 
-const empty: SavedSections = { sections: [], versions: {} };
+const empty: SavedSections = { sections: [], versions: {}, positions: {} };
 
 function focusFirstError() {
   requestAnimationFrame(() =>

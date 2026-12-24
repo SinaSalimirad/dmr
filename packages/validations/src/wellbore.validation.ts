@@ -109,7 +109,11 @@ export const deleteSectionsSchema = z.strictObject({
 export const changeSectionsSchema = z
   .strictObject({
     sections: z.array(
-      wellbore.safeExtend({ id: z.uuid(), version: revision.optional() }),
+      wellbore.safeExtend({
+        id: z.uuid(),
+        version: revision.optional(),
+        sort_order: z.int32().nonnegative().optional(),
+      }),
     ),
     deleted: z.array(deletedSection),
   })

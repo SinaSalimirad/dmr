@@ -1,6 +1,7 @@
 import { WELLBORE_SECTION_TYPE } from "@dmr/constants";
 import {
   index,
+  integer,
   numeric,
   pgEnum,
   pgTable,
@@ -17,6 +18,7 @@ export const wellbore = pgTable(
   {
     ...id,
 
+    sort_order: integer("sort_order"),
     section_type: sectionType("section_type").notNull(),
 
     // Actual Geometry

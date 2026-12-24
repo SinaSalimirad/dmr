@@ -29,10 +29,12 @@ export function WellboreWorkspace() {
   const [date] = useReportDate();
   const day = useEquipment(saved.data ? date : "");
   const [stack] = useState(() => history<Section[]>());
+  const [live, setLive] = useState<Section>();
   const [active, setActive] = useState("");
   const [message, setMessage] = useState("");
   const resetHistory = useCallback(() => {
     stack.clear();
+    setLive(undefined);
     setMessage("");
   }, [stack]);
   const {
@@ -47,9 +49,12 @@ export function WellboreWorkspace() {
   const rows = useStore(form.store, (s) => s.values.sections);
   const busy = useStore(form.store, (s) => s.isSubmitting);
   const dirty = useStore(form.store, (s) => !s.isDefaultValue);
-  const current = rows.find((r) => r.id === active) ?? rows[0];
+  const displayRows = live
+    ? rows.map((row) => (row.id === live.id ? live : row))
+    : rows;
+  const current = displayRows.find((r) => r.id === active) ?? displayRows[0];
   const data = preview(
-    rows,
+    displayRows,
     day.data?.date === date ? day.data.snapshot : null,
   );
   const errors = new Map([...data.errors, ...serverErrors]);
@@ -171,6 +176,7 @@ export function WellboreWorkspace() {
               message={setMessage}
               activate={setActive}
               editing={editing}
+              setLive={setLive}
             />
           </div>
           <Comparison row={current} />

@@ -33,6 +33,7 @@ export function Sections({
   message,
   activate,
   editing,
+  setLive,
 }: {
   rows: Section[];
   discard: () => void;
@@ -46,6 +47,7 @@ export function Sections({
   message: (s: string) => void;
   activate: (id: string) => void;
   editing: RefObject<boolean>;
+  setLive: (row: Section | undefined) => void;
 }) {
   "use no memo";
   const dragRecorded = useRef(false);
@@ -228,6 +230,7 @@ export function Sections({
               select={() => r.toggleSelected()}
               activate={() => activate(r.id)}
               editing={editing}
+              setLive={setLive}
               commit={commit}
               errors={errors}
               message={message}

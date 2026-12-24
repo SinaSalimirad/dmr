@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
-import { ActiveWellProvider, WellWorkspace } from "@/providers/active-well";
+import { ActiveWellProvider } from "@/providers/active-well";
 import { QueryProvider } from "@/providers/query-provider";
 import "@/styles/globals.css";
 import { Navbar } from "@/components/common/navbar";
@@ -35,9 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Navbar />
               <Ribbon />
 
-              <main>
-                <WellWorkspace>{children}</WellWorkspace>
-              </main>
+              <main>{children}</main>
             </ActiveWellProvider>
           </ReportDateProvider>
         </QueryProvider>

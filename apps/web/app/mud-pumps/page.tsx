@@ -1,6 +1,11 @@
 "use client";
 import { EquipmentWorkspace } from "@/components/common/hydraulics/equipment-workspace";
+import { WellWorkspace } from "@/providers/active-well";
 import { Editor } from "./_components/editor";
 export default function Page() {
-  return <EquipmentWorkspace Editor={Editor} title="Mud pumps" />;
+  return (
+    <WellWorkspace>
+      <EquipmentWorkspace Editor={Editor} title="Mud pumps" />
+    </WellWorkspace>
+  );
 }

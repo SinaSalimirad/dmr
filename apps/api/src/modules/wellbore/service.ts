@@ -19,6 +19,14 @@ export function changeSections(id: string, body: SectionChanges) {
     );
     for (const row of [...body.sections, ...body.deleted])
       if (versions.get(row.id) !== row.version) throw new SectionConflict();
+    // Check the final order under the well lock so swaps are allowed, but
+    // concurrent inserts cannot silently claim the same display position.
+    const positions = new Map(current.map((r) => [r.id, r.sort_order]));
+    for (const row of body.deleted) positions.delete(row.id);
+    for (const row of body.sections)
+      if (row.sort_order != null) positions.set(row.id, row.sort_order);
+    const assigned = [...positions.values()].filter((p) => p !== null);
+    if (new Set(assigned).size !== assigned.length) throw new SectionConflict();
     return repo.changeSections(tx, id, body);
   });
 }
