@@ -14,9 +14,10 @@ import {
   type ReportDay,
   useOperatingEditor,
 } from "../_hooks/use-operating-editor";
+import { groupIntervals } from "../_lib/intervals";
 import { Inputs } from "./inputs";
 import { Intervals } from "./intervals";
-import { Composition, Details, Summary } from "./outputs";
+import { Details, Diagnostics, Summary } from "./outputs";
 import { StringSchematic } from "./schematic";
 
 export function Editor({
@@ -30,7 +31,26 @@ export function Editor({
   const [confirmSync, setConfirmSync] = useState(false);
   const [focus, setFocus] = useState(false);
   const [selected, select] = useState<string>();
-  const active = e.result.rows.find((r) => r.id === selected)?.id;
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const groups = groupIntervals(e.result.rows);
+  const rows = groups.flatMap((row) =>
+    row.children && expanded.has(row.id) ? [row, ...row.children] : [row],
+  );
+  const active = rows.find((row) => row.id === selected);
+
+  function choose(id: string) {
+    const parentId = e.result.rows.find((row) => row.id === id)?.parentId;
+    if (parentId && !expanded.has(parentId))
+      setExpanded(new Set(expanded).add(parentId));
+    if (id === "pipe") setFocus(false);
+    select(id);
+  }
+  function toggle(id: string) {
+    const next = new Set(expanded);
+    if (!next.delete(id)) next.add(id);
+    else if (active?.parentId === id) select(id);
+    setExpanded(next);
+  }
   const blocked = e.busy || e.conflict || e.dirty;
   async function refresh() {
     if (
@@ -55,7 +75,7 @@ export function Editor({
             Drill string
           </h1>
           <p className="text-subtle">
-            Operating depths and pipe dimensions for this report.
+            Operating depths and drill string geometry for this report.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -122,29 +142,31 @@ export function Editor({
         )}
       </div>
       <Summary data={e.result} />
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5 min-[1151px]:grid-cols-[minmax(0,7fr)_minmax(344px,3fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 min-[1300px]:grid-cols-[minmax(0,1fr)_minmax(325px,28%)]">
         <div className="grid min-w-0 grid-cols-1 gap-5">
           <Inputs editor={e} />
           <Intervals
             data={e.result}
-            active={active}
-            select={(id) => {
-              select(id);
-              if (id === "pipe") setFocus(false);
-            }}
+            rows={rows}
+            active={active?.id}
+            select={choose}
+            expanded={expanded}
+            toggle={toggle}
           />
-          <Composition data={e.result} />
+          <Details item={active} />
         </div>
-        <StringSchematic
-          focus={focus}
-          setFocus={setFocus}
-          data={e.result}
-          sections={e.day.snapshot.sections}
-          active={active}
-          select={select}
-        />
+        <div className="grid min-w-0 grid-cols-1 gap-5">
+          <StringSchematic
+            focus={focus}
+            setFocus={setFocus}
+            data={e.result}
+            sections={e.day.snapshot.sections}
+            active={active?.id}
+            select={choose}
+          />
+          <Diagnostics data={e.result} />
+        </div>
       </div>
-      <Details data={e.result} />
     </>
   );
 }

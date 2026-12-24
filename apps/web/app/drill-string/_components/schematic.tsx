@@ -63,8 +63,9 @@ export function StringSchematic({
       detail: `${md(below)} ft long`,
     });
   return (
-    <div className="min-w-0 space-y-3 [@media(min-width:1151px)_and_(min-height:750px)]:sticky top-3">
+    <div className="min-w-0 space-y-3">
       <Schematic
+        title="String schematic"
         data={{ geometry: sections, bit, td }}
         active={active}
         select={(id) => {
@@ -75,6 +76,7 @@ export function StringSchematic({
         }}
         overlay={{
           marks,
+          toolIntervals: visible,
           range,
           fit: () => setFocus(false),
           diameter: Math.max(0, ...visible.map((r) => r.outerDiameter)),
@@ -111,7 +113,8 @@ export function StringSchematic({
                 />
               )}
               {visible.map((r) => {
-                const selected = active === r.id;
+                const selected =
+                  active === r.id || (!!r.parentId && active === r.parentId);
                 return (
                   // biome-ignore lint/a11y/useSemanticElements: Interactive SVG interval.
                   <g
@@ -147,7 +150,7 @@ export function StringSchematic({
                           ? "var(--primary)"
                           : r.kind === "bha"
                             ? "var(--success)"
-                            : "#72869c"
+                            : "var(--subtle)"
                       }
                     />
                   </g>

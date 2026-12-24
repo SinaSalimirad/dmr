@@ -1,4 +1,5 @@
 import type { HydraulicRequest } from "@dmr/validations";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useEffect, useState } from "react";
 import { history } from "@/components/common/data-grid/grid";
 import { useEditNavigation } from "@/hooks/use-edit-navigation";
@@ -19,7 +20,8 @@ import {
 export type ReportDay = Day & { snapshot: NonNullable<Day["snapshot"]> };
 export function useOperatingEditor(latest: ReportDay) {
   const [day, setDay] = useState(latest);
-  const [draft, setDraft] = useState(() => initialDraft(day.snapshot));
+  const form = useForm({ defaultValues: initialDraft(day.snapshot) });
+  const draft = useStore(form.store, (state) => state.values);
   const [stack] = useState(() => history<Draft>());
   const [notice, setNotice] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -35,20 +37,23 @@ export function useOperatingEditor(latest: ReportDay) {
 
   function reset(next: ReportDay) {
     setDay(next);
-    setDraft(initialDraft(next.snapshot));
+    form.reset(initialDraft(next.snapshot));
     stack.clear();
     mutation.reset();
     setNotice("");
   }
-  function edit(next: Draft, record = true) {
-    if (busy || next === draft) return;
-    if (record) stack.record(draft);
-    setDraft(next);
+  function edit() {
+    stack.record(form.state.values);
     setNotice("");
     if (!conflict) mutation.reset();
   }
   function undo(redo = false) {
-    edit(redo ? stack.redo(draft) : stack.undo(draft), false);
+    if (busy) return;
+    const next = redo ? stack.redo(draft) : stack.undo(draft);
+    if (next === draft) return;
+    form.setFieldValue("inputs", next.inputs);
+    setNotice("");
+    if (!conflict) mutation.reset();
   }
   async function submit(change: HydraulicRequest["change"] | null) {
     if (!change || busy || conflict) return false;
@@ -104,7 +109,7 @@ export function useOperatingEditor(latest: ReportDay) {
   });
   return {
     day,
-    draft,
+    form,
     edit,
     result,
     dirty,

@@ -11,6 +11,8 @@ export type Interval = StringInterval & {
   id: string;
   name: string;
   type: ToolType;
+  parentId?: string;
+  componentName?: string;
 };
 export function identify(
   intervals: StringInterval[],
@@ -22,6 +24,8 @@ export function identify(
     return row.geometry_mode === "simple"
       ? [{ id: `tool-${row.id}`, name, type }]
       : row.components.map((c) => ({
+          parentId: `tool-${row.id}`,
+          componentName: c.name,
           id: JSON.stringify([row.id, c.id]),
           name: `${name} · ${c.name}`,
           type,

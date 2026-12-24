@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MetricSummary } from "@/components/common/engineering";
 import { fmt, md } from "../../hydraulics/_lib/model";
 import { card, header, title } from "../../mud-pits/_components/styles";
+import { display, type IntervalRow, measures } from "../_lib/intervals";
 import type { Preview } from "../_lib/operating";
 
 const metrics = [
@@ -25,7 +26,6 @@ export function Summary({ data }: { data: Preview }) {
         unit,
       ])}
     >
-      {" "}
       {!!reference && (
         <p className="border-t border-border px-5 py-3 text-subtle">
           Pipe length starts at MD 0. Volumes and intervals start at return MD{" "}
@@ -51,16 +51,16 @@ export function Summary({ data }: { data: Preview }) {
 export function Composition({ data }: { data: Preview }) {
   const { pipe, bha, length, string, bit } = data;
   return (
-    <article className={card}>
+    <section className="border-t border-border bg-workspace/40">
       <header className={header}>
-        <h2 className={title}>String composition</h2>
+        <h2 className="font-semibold">String composition</h2>
         <span className="text-xs text-subtle">
           Submerged · {feet(length)} ft
         </span>
       </header>
       <div className="space-y-3 px-5 pb-4">
         {length != null && length > 0 && (
-          <div aria-hidden className="flex h-3 overflow-hidden rounded-full">
+          <div aria-hidden className="flex h-2 overflow-hidden rounded-full">
             <div className="bg-primary" style={{ flex: pipe / length }} />
             <div className="bg-success" style={{ flex: bha / length }} />
           </div>
@@ -79,7 +79,7 @@ export function Composition({ data }: { data: Preview }) {
           </Link>
         </div>
         {string && (
-          <p className="border-t border-border pt-3 text-xs text-subtle">
+          <p className="text-xs text-subtle">
             Full drill pipe length = Bit MD − configured BHA length, minimum 0
             ft · {md(bit)} − {feet(string.totalBhaLengthFt)}{" "}
             {bit !== null && bit < string.totalBhaLengthFt ? "→" : "="}{" "}
@@ -87,76 +87,135 @@ export function Composition({ data }: { data: Preview }) {
           </p>
         )}
       </div>
+    </section>
+  );
+}
+export function Details({ item }: { item?: IntervalRow }) {
+  const pipe = item?.kind === "drill_pipe";
+  return (
+    <article className={card}>
+      <header className={header}>
+        <h2 className={title}>Selected interval details</h2>
+        {item && !pipe && (
+          <Link className="text-primary" href="/bha">
+            View BHA ↗
+          </Link>
+        )}
+      </header>
+      {item ? (
+        <div className="px-5 pb-4">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <strong className="wrap-anywhere">{item.name}</strong>
+            <span className="rounded-md bg-workspace px-2 py-1 text-xs text-subtle">
+              {pipe
+                ? "Uniform drill pipe"
+                : item.parentId
+                  ? "Component · Detailed"
+                  : item.children
+                    ? "BHA tool · Detailed"
+                    : "BHA tool · Simple"}
+            </span>
+          </div>
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {measures.map(([key, label, unit]) => (
+              <div key={key}>
+                <dt className="text-xs text-subtle">{label}</dt>
+                <dd className="mt-1 font-semibold wrap-anywhere">
+                  {display(item[key], unit)}{" "}
+                  {typeof item[key] === "number" && (
+                    <span className="font-normal text-subtle">{unit}</span>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : (
+        <p className="px-5 pb-4 text-subtle">
+          Select a row or a string element in the schematic to inspect its
+          submerged interval.
+        </p>
+      )}
     </article>
   );
 }
-export function Details({ data }: { data: Preview }) {
-  const r = data.report;
-  const outputs = [
-    ["Configured BHA", feet(data.string?.totalBhaLengthFt), "ft"],
-    [
-      "Circulating interval",
-      data.bit !== null && data.operating
-        ? md(data.bit - data.operating.surface_return_md)
-        : "—",
-      "ft",
-    ],
-    ["Below bit", md(data.below), "ft"],
-    ["Flow", fmt(r?.pumpSystem?.totalFlowRateGpm), "gpm"],
-    ["Annulus", fmt(r?.totalAnnularVolumeBbl), "bbl"],
-    ["Active on loop", fmt(r?.pits?.loop), "bbl"],
-    ["Down time", fmt(r?.down.minutes), "min"],
-    ["Bottoms Up", fmt(r?.bottomsUp?.minutes), "min"],
-    ["DMR volume", fmt(r?.tct.volume), "bbl"],
-    ["TCT", fmt(r?.tct.minutes), "min"],
-  ];
+
+export function Diagnostics({ data }: { data: Preview }) {
+  const { report, bit, td, string, operating } = data;
+  const issues =
+    report?.issues.filter(
+      ({ field, code }) =>
+        code === "geometry_gap" ||
+        code === "ambiguous_geometry" ||
+        code === "insufficient_clearance" ||
+        [
+          "sections",
+          "geometry",
+          "bha",
+          "drillPipe",
+          "bitDepth",
+          "totalDepth",
+          "surfaceReturnMD",
+          "innerDiameter",
+          "outerDiameter",
+          "boreDiameter",
+          "passage",
+          "hole",
+          "totalBha",
+          "totalInternal",
+          "totalSteel",
+          "totalClosed",
+          "totalAnnular",
+        ].some((prefix) => field.startsWith(prefix)),
+    ) ?? [];
+  const evaluated =
+    data.change &&
+    string &&
+    td !== null &&
+    bit !== null &&
+    operating &&
+    bit > operating.surface_return_md &&
+    report?.holeTD != null &&
+    report.totalAnnularVolumeBbl != null;
   return (
-    <>
-      <article className={card}>
-        <header className={header}>
-          <h2 className={title}>Engineering details</h2>
-          <div className="flex flex-wrap gap-4 text-primary">
-            <Link href="/mud-pits">Mud Pits ↗</Link>
-            <Link href="/mud-pumps">Mud Pumps ↗</Link>
-            <Link href="/hydraulics">View Hydraulics ↗</Link>
-          </div>
-        </header>
-        <dl className="grid grid-cols-2 gap-4 px-5 pb-4 sm:grid-cols-3 lg:grid-cols-5">
-          {outputs.map(([name, value, unit]) => (
-            <div key={name}>
-              <dt className="text-xs text-subtle">{name}</dt>
-              <dd className="mt-1 font-semibold">
-                {value} <span className="font-normal text-subtle">{unit}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="border-t border-border px-5 py-3 text-xs text-subtle">
-          Steady loop estimate · TCT = active turnover + down time + Bottoms Up.
-          Reserve and below-bit volumes excluded.
-        </p>
-      </article>
-      <article className={card}>
-        <header className={header}>
-          <h2 className={title}>Geometry diagnostics</h2>
-          <Link href="/wellbore" className="text-primary">
-            View Wellbore ↗
-          </Link>
-        </header>
-        <div className="space-y-2 px-5 pb-4 text-subtle" aria-live="polite">
-          {!data.change && (
-            <p className="text-destructive">
-              Correct the highlighted fields before saving.
+    <article className={card}>
+      <header className={header}>
+        <h2 className={title}>Geometry diagnostics</h2>
+        <Link href="/wellbore" className="text-primary">
+          Wellbore ↗
+        </Link>
+      </header>
+      <div className="space-y-2 px-5 pb-4 text-subtle" aria-live="polite">
+        {!data.change && (
+          <p className="text-destructive">
+            Correct the highlighted fields before saving.
+          </p>
+        )}
+        {issues.map(({ field, message, code }) => (
+          <p key={field + message}>
+            {code === "missing_input" && field === "bitDepth"
+              ? "Enter bit MD to evaluate the submerged string."
+              : code === "missing_input" && field === "totalDepth"
+                ? "Enter total MD to check wellbore coverage."
+                : message}
+          </p>
+        ))}
+        {!issues.length &&
+          data.change &&
+          (evaluated ? (
+            <p className="text-success">No geometry issues reported.</p>
+          ) : (
+            <p>
+              Geometry has not been fully evaluated. Check the return depth, bit
+              MD and total MD.
             </p>
-          )}
-          {r?.issues.map((i) => (
-            <p key={i.field + i.message}>{i.message}</p>
           ))}
-          {data.change && r && !r.issues.length && (
-            <p className="text-success">No calculation issues reported.</p>
-          )}
-        </div>
-      </article>
-    </>
+      </div>
+      <footer className="border-t border-border px-5 py-3">
+        <Link href="/hydraulics" className="text-primary">
+          View hydraulics ↗
+        </Link>
+      </footer>
+    </article>
   );
 }

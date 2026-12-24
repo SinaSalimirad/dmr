@@ -76,12 +76,10 @@ export function Tables({ e, discard }: { e: Editor; discard: () => void }) {
             <TableHead rowSpan={2} className={cn(heading, "pl-2 text-left")}>
               {toolColumns[0].label}
               {toolColumns[0].required && <RequiredMark />}
-              {rows.some(e.isExpanded) && (
-                <span className="block text-[11px] font-normal text-subtle">
-                  {componentColumns[0].label}
-                  {componentColumns[0].required && <RequiredMark />}
-                </span>
-              )}
+              <span className="block text-[11px] font-normal text-subtle">
+                {componentColumns[0].label}
+                {componentColumns[0].required && <RequiredMark />}
+              </span>
             </TableHead>
             <TableHead
               scope="colgroup"
