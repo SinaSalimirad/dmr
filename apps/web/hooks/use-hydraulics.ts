@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useActiveWell } from "@/providers/active-well";
 
-async function load(wellId: string, date: string) {
+export async function loadEquipment(wellId: string, date: string) {
   const { data, error } = await api
     .wells({ wellId })
     .hydraulics.get({ query: { date } });
@@ -12,7 +12,7 @@ async function load(wellId: string, date: string) {
     throw Error("Cannot load hydraulics. Check the API, database and well.");
   return data;
 }
-export type Day = Awaited<ReturnType<typeof load>>;
+export type Day = Awaited<ReturnType<typeof loadEquipment>>;
 export function useEquipment(date: string) {
   const { wellId } = useActiveWell();
   return useQuery({
@@ -21,7 +21,7 @@ export function useEquipment(date: string) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
-    queryFn: () => load(wellId, date),
+    queryFn: () => loadEquipment(wellId, date),
   });
 }
 export class HydraulicConflict extends Error {}

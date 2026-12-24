@@ -68,7 +68,6 @@ export function detailed(row: BhaDraft): BhaDraft {
     components: [
       {
         ...newComponent(),
-        name: "Body",
         length,
         outer_diameter,
         inner_diameter,
@@ -104,13 +103,15 @@ export function pasteTools(
   left: number,
   text: string,
 ) {
+  const singleCell = !/[\t\r\n]/.test(text.replace(/\r?\n$|\r$/, ""));
   return pasteRows(
     rows,
     toolColumns,
     start,
     left,
     text,
-    (row) => Object.values(validateBha(row).errors)[0],
+    (row) =>
+      singleCell ? undefined : Object.values(validateBha(row).errors)[0],
     (row, { id }, value) => {
       if (id === "geometry_mode" && row.geometry_mode !== value) {
         if (value !== "detailed")

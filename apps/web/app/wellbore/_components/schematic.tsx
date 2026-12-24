@@ -3,15 +3,20 @@ import { type ReactNode, useRef, useState } from "react";
 import { label } from "@/components/common/data-grid/grid";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { depthY, fmt, type preview } from "../_lib/model";
+import { fmt, type preview } from "../_lib/model";
+import { schematicScale } from "../_lib/schematic-scale";
 import { card, cardFooter, cardHeader, cardTitle } from "./styles";
 
 export function Schematic({
+  title = "Well schematic",
+  notice,
   overlay,
   data,
   active,
   select,
 }: {
+  title?: string;
+  notice?: string;
   data: Pick<ReturnType<typeof preview>, "geometry" | "bit" | "td"> & {
     errors?: { size: number };
   };
@@ -19,6 +24,7 @@ export function Schematic({
     controls: ReactNode;
     range?: { min: number; max: number; relative: boolean; topLabel?: string };
     diameter?: number;
+    toolIntervals?: { topMD: number; bottomMD: number }[];
     fit?: () => void;
 
     marks: { id: string; md: number; title: string; detail?: string }[];
@@ -79,11 +85,17 @@ export function Schematic({
       overlay?.diameter ?? 0,
       ...intervals.map((i) => i.od ?? i.bore),
     );
-  const height = Math.max(
+  const spacing = overlay?.marks.some((m) => m.title.length > 15) ? 48 : 36;
+  const baseHeight = Math.max(
     432,
-    150 + (intervals.length + (overlay?.marks.length ?? 0)) * 39,
+    150 + (intervals.length + (overlay?.marks.length ?? 0)) * (spacing + 3),
   );
-  const y = (md: number) => depthY(md - min, max - min, height);
+  const { height, y, adjusted } = schematicScale(
+    min,
+    max,
+    baseHeight,
+    overlay?.toolIntervals,
+  );
   const marks: {
     id: string;
     md: number;
@@ -109,10 +121,15 @@ export function Schematic({
   let last = 6;
   const annotations = visible.map((m, i) => {
     last = Math.min(
-      Math.max(last + 36, y(m.md)),
-      height - 23 - (visible.length - i - 1) * 36,
+      Math.max(last + spacing, y(m.md)),
+      height - 23 - (visible.length - i - 1) * spacing,
     );
-    return { ...m, position: last };
+    const split = m.title.length > 15 ? m.title.lastIndexOf(" ", 14) : -1;
+    const lines =
+      split > 0
+        ? [m.title.slice(0, split), m.title.slice(split + 1)]
+        : [m.title];
+    return { ...m, lines, position: last };
   });
   function panel(large: boolean) {
     function choose(id: string) {
@@ -122,7 +139,17 @@ export function Schematic({
     return (
       <article className={card}>
         <header className={cardHeader}>
-          <h3 className={cardTitle}>Well schematic</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className={cardTitle}>{title}</h3>
+            {adjusted && (
+              <span
+                className="rounded-md bg-planned-surface px-2 py-1 text-xs font-medium text-planned"
+                title="Short tools are enlarged. Depths and lengths in feet are unchanged."
+              >
+                Not to scale
+              </span>
+            )}
+          </div>
           <div className="flex">
             {overlay?.controls}
             <Button
@@ -164,6 +191,11 @@ export function Schematic({
             </Button>
           </div>
         </header>
+        {notice && (
+          <output className="block bg-planned-surface px-4 py-3 text-xs text-planned">
+            {notice}
+          </output>
+        )}
         {selected && (
           <div className="flex flex-wrap gap-x-3 gap-y-1 px-5 pb-3 text-xs text-subtle tabular-nums">
             <strong className="text-primary">
@@ -364,9 +396,15 @@ export function Schematic({
                       fill="none"
                     />
                     <text x="245" y={m.position - 2} fontWeight="600">
-                      {overlay?.diameter && m.title.length > 15
-                        ? `${m.title.slice(0, 14)}…`
-                        : m.title}
+                      {m.lines.map((line, index) => (
+                        <tspan
+                          key={index === 0 ? "first" : "second"}
+                          x="245"
+                          y={m.position - 2 - (m.lines.length - index - 1) * 13}
+                        >
+                          {line.length > 15 ? `${line.slice(0, 14)}…` : line}
+                        </tspan>
+                      ))}
                     </text>
                     {labels && (
                       <text x="245" y={m.position + 12}>
@@ -411,7 +449,7 @@ export function Schematic({
           <button type="button" onClick={() => setZoom(zoom === 1 ? 1.5 : 1)}>
             {zoom === 1 ? "Zoom +" : "Zoom −"}
           </button>
-          Width not to scale
+          {adjusted ? "Short tools enlarged" : "Width not to scale"}
         </footer>
       </article>
     );
@@ -426,7 +464,7 @@ export function Schematic({
       <dialog
         className="m-auto w-[min(94vw,680px)] rounded-xl backdrop:bg-black/40"
         ref={dialog}
-        aria-label="Expanded well schematic"
+        aria-label={`Expanded ${title}`}
         onClose={() => setExpanded(false)}
       >
         {expanded && panel(true)}

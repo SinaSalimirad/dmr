@@ -1,165 +1,258 @@
 import type { ComponentDraft } from "@dmr/calculations";
-import { Plus } from "lucide-react";
-import { EditableCell } from "@/components/common/data-grid/editable-cell";
-import { Button } from "@/components/ui/button";
+import { GripVertical, Plus } from "lucide-react";
 import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  motion,
+  Reorder,
+  useDragControls,
+  useIsPresent,
+  useReducedMotion,
+} from "motion/react";
+import { Fragment, useRef } from "react";
+import { EditableCell } from "@/components/common/data-grid/editable-cell";
+import { checkbox } from "@/components/common/engineering-styles";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { fmt } from "../../hydraulics/_lib/model";
-import { card, header, title } from "../../mud-pits/_components/styles";
-import type { Editor } from "../_hooks/use-bha-editor";
-import { componentColumns, pasteComponents, toolName } from "../_lib/assembly";
-import { order } from "./order";
 
-const outputs = [
-  ["steelDisplacementBbl", "Steel disp."],
-  ["internalVolumeBbl", "Internal vol."],
-  ["closedDisplacementBbl", "Closed disp."],
+import type { Editor } from "../_hooks/use-bha-editor";
+import {
+  componentColumns,
+  type Preview,
+  pasteComponents,
+  reorder,
+} from "../_lib/assembly";
+
+export const outputs = [
+  { id: "steelDisplacementBbl", label: "Steel disp.", unit: "bbl" },
+  { id: "internalVolumeBbl", label: "Internal vol.", unit: "bbl" },
+  { id: "closedDisplacementBbl", label: "Closed disp.", unit: "bbl" },
 ] as const;
-export function Components({ e }: { e: Editor }) {
-  const { tool } = e;
-  const { parts, geometry, errors } = e.result.tools[e.index];
+
+export function VolumeCells({
+  value,
+}: {
+  value:
+    | Preview["tools"][number]["geometry"]
+    | Preview["tools"][number]["parts"][number];
+}) {
+  return (
+    <>
+      {outputs.map(({ id }, index) => (
+        <td
+          key={id}
+          className={cn(
+            "bg-planned/4 text-center text-primary",
+            index === 0 && "border-l",
+          )}
+        >
+          {fmt(value?.[id])}
+        </td>
+      ))}
+    </>
+  );
+}
+
+export function AssemblyColumns() {
+  return (
+    <>
+      <col className="w-10" />
+      <col className="w-52" />
+      <col className="w-28" />
+      <col span={3} />
+      <col span={3} className="w-24" />
+    </>
+  );
+}
+
+type ComponentProps = {
+  e: Editor;
+  parentIndex: number;
+  checked: ReadonlySet<string>;
+  toggle: (id: string) => void;
+};
+
+export function ComponentRows(props: ComponentProps) {
+  const { e, parentIndex } = props;
+  const tool = e.rows[parentIndex];
   const rows = tool.components;
+  const dragging = useRef(false);
+  const present = useIsPresent();
+  const reduced = useReducedMotion();
+  const error = e.visibleErrors[parentIndex].components;
+  return (
+    <tr inert={!present}>
+      <td colSpan={11} className="p-0">
+        <motion.div
+          id={`components-${tool.id}`}
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: reduced ? 0 : 0.18, ease: "easeOut" }}
+          className="overflow-hidden"
+        >
+          <table
+            aria-label={`Components of tool ${parentIndex + 1}`}
+            className="w-full table-fixed border-separate border-spacing-0"
+          >
+            <colgroup>
+              <col className="w-10" />
+              <col className="w-9" />
+              <AssemblyColumns />
+            </colgroup>
+            <Reorder.Group
+              as="tbody"
+              axis="y"
+              values={rows}
+              onReorder={(components) => {
+                e.commit(e.replace({ ...tool, components }), !dragging.current);
+                dragging.current = true;
+              }}
+            >
+              {rows.map((row, i) => (
+                <ComponentRow
+                  key={row.id}
+                  {...props}
+                  i={i}
+                  endDrag={() => {
+                    dragging.current = false;
+                  }}
+                />
+              ))}
+            </Reorder.Group>
+          </table>
+          <div className="flex items-center gap-2 border-b border-border bg-workspace/60 py-1 pl-10">
+            <Button
+              size="xs"
+              variant="ghost"
+              className="text-xs text-primary"
+              onClick={() => e.addComponent(tool)}
+            >
+              <Plus />
+              Add component
+            </Button>
+            {error && <span className="text-xs text-destructive">{error}</span>}
+          </div>
+        </motion.div>
+      </td>
+    </tr>
+  );
+}
+
+function ComponentRow({
+  e,
+  parentIndex,
+  i,
+  checked,
+  toggle,
+  endDrag,
+}: ComponentProps & { i: number; endDrag: () => void }) {
+  const controls = useDragControls();
+  const tool = e.rows[parentIndex];
+  const { parts } = e.result.tools[parentIndex];
+  const errors = e.visibleErrors[parentIndex];
+  const rows = tool.components;
+  const row = rows[i];
+  const number = `${parentIndex + 1}.${i + 1}`;
+  const selected = checked.has(row.id);
+  const activate = () => e.activate(tool.id, row.id);
   const update = (components: ComponentDraft[]) =>
     e.replace({ ...tool, components });
-  const actions = order(
-    rows,
-    (next) => e.commit(update(next)),
-    "component",
-    (id) => e.activate(tool.id, id),
-  );
   return (
-    <article className={card}>
-      <header className={header}>
-        <h2 className={title}>{toolName(tool.tool_type)} components</h2>
-        <Button size="sm" variant="outline" onClick={e.addComponent}>
-          <Plus />
-          Add component
-        </Button>
-      </header>
-      <Table
-        aria-label="Tool components"
-        className="min-w-[775px] table-fixed text-center text-[13px]"
-      >
-        <colgroup>
-          <col className="w-9" />
-          <col />
-          <col span={3} className="w-[76px]" />
-          <col span={3} className="w-[94px]" />
-          <col className="w-16" />
-        </colgroup>
-        <TableHeader className="bg-workspace">
-          <TableRow className="border-border [&>th]:h-12 [&>th]:px-1 [&>th]:text-center [&>th]:text-xs [&>th]:font-semibold">
-            <TableHead>#</TableHead>
-            {componentColumns.map((c) => (
-              <TableHead key={c.id}>
-                {c.label}
-                {c.unit && (
-                  <div className="font-normal text-subtle">({c.unit})</div>
-                )}
-              </TableHead>
-            ))}
-            {outputs.map(([id, text]) => (
-              <TableHead key={id}>
-                {text}
-                <div className="font-normal text-subtle">(bbl)</div>
-              </TableHead>
-            ))}
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, i) => {
-            const activate = () => e.activate(tool.id, row.id);
-            return (
-              <TableRow
-                key={row.id}
-                {...actions.drop(i)}
-                className={`h-12 ${e.part?.id === row.id ? "bg-success/10" : ""}`}
-                onClick={(event) => {
-                  if (
-                    !(event.target as Element).closest("button,[role=menuitem]")
-                  )
-                    activate();
-                }}
-              >
-                <td className="text-subtle">{i + 1}</td>
-                {componentColumns.map((column, col) => {
-                  const edit = (value: string | null) =>
-                    update(
-                      rows.map((c) =>
-                        c === row
-                          ? {
-                              ...row,
-                              [column.id]:
-                                column.id === "name" ? (value ?? "") : value,
-                            }
-                          : c,
-                      ),
-                    );
-                  return (
-                    <EditableCell
-                      key={column.id}
-                      row={row}
-                      column={column}
-                      col={col}
-                      index={i}
-                      width={componentColumns.length}
-                      display={row[column.id] ?? "—"}
-                      editing={e.editing}
-                      activate={activate}
-                      error={errors[`components.${row.id}.${column.id}`]}
-                      preview={(v) =>
-                        e.setLive(v === undefined ? undefined : edit(v))
-                      }
-                      change={(v) => e.commit(edit(v))}
-                      paste={(text) => {
-                        try {
-                          e.commit(update(pasteComponents(tool, i, col, text)));
-                          return true;
-                        } catch (err) {
-                          e.message(String(err));
-                          return false;
-                        }
-                      }}
-                    />
-                  );
-                })}
-                {outputs.map(([id]) => (
-                  <td key={id} className="text-primary">
-                    {fmt(parts[i]?.[id])}
-                  </td>
-                ))}
-                <td>
-                  {actions.grip(i)}
-                  {actions.menu(i)}
-                </td>
-              </TableRow>
+    <Reorder.Item
+      as="tr"
+      value={row}
+      dragListener={false}
+      dragControls={controls}
+      onDragEnd={endDrag}
+      className={cn(
+        "relative h-10 text-[13px] [&>td]:border-b [&>td]:border-border",
+        selected ? "bg-actual-surface" : "bg-workspace hover:bg-muted/50",
+      )}
+      data-selected={selected}
+      onPointerDown={activate}
+    >
+      <td className="text-subtle">
+        <button
+          type="button"
+          className="flex w-full touch-none cursor-ns-resize! items-center justify-end pr-1"
+          title="Drag or use ↑ and ↓"
+          aria-label={`Move component ${number}`}
+          onPointerDown={(event) => controls.start(event)}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            const next = reorder(
+              rows,
+              i,
+              i + (event.key === "ArrowUp" ? -1 : 1),
             );
-          })}
-        </TableBody>
-        <tfoot className="border-t border-border bg-primary/5 font-semibold text-primary">
-          <tr className="h-11">
-            <td colSpan={2} className="pl-5 text-left text-foreground">
-              Total
-            </td>
-            <td>{fmt(geometry?.length, 4, 0)}</td>
-            <td colSpan={2} />
-            {outputs.map(([id]) => (
-              <td key={id}>{fmt(geometry?.[id])}</td>
-            ))}
-            <td />
-          </tr>
-        </tfoot>
-      </Table>
-      <footer className="flex flex-wrap justify-between gap-2 px-5 py-3 text-xs text-subtle">
-        <span>Length is summed from components.</span>
-        <span>Enter ↓ · Shift + Enter ↑ · Ctrl + Z undo</span>
-      </footer>
-    </article>
+            if (next !== rows) e.commit(update(next));
+          }}
+        >
+          <GripVertical size={14} />
+        </button>
+      </td>
+      <td className="text-xs font-medium text-subtle tabular-nums">{number}</td>
+      <td className="text-center">
+        <input
+          type="checkbox"
+          className={checkbox}
+          checked={selected}
+          aria-label={`Select component ${number}`}
+          onChange={() => toggle(row.id)}
+        />
+      </td>
+      {componentColumns.map((column, col) => {
+        const edit = (value: string | null) =>
+          update(
+            rows.map((c) =>
+              c === row
+                ? {
+                    ...row,
+                    [column.id]: column.id === "name" ? (value ?? "") : value,
+                  }
+                : c,
+            ),
+          );
+        return (
+          <Fragment key={column.id}>
+            <EditableCell
+              rowNumber={number}
+              className={column.id === "name" ? "pl-2 text-left" : undefined}
+              row={row}
+              column={column}
+              col={col}
+              index={i}
+              width={componentColumns.length}
+              display={
+                column.id === "name"
+                  ? row.name || "Component name"
+                  : (row[column.id] ?? "—")
+              }
+              editing={e.editing}
+              activate={activate}
+              error={errors[`components.${row.id}.${column.id}`]}
+              preview={(v) => e.setLive(v === undefined ? undefined : edit(v))}
+              change={(v) => e.commit(edit(v))}
+              paste={(text) => {
+                try {
+                  e.commit(update(pasteComponents(tool, i, col, text)));
+                  return true;
+                } catch (err) {
+                  e.message(String(err));
+                  return false;
+                }
+              }}
+            />
+            {col === 0 && (
+              <td className="border-l text-center text-xs text-subtle">
+                Component
+              </td>
+            )}
+          </Fragment>
+        );
+      })}
+      <VolumeCells value={parts[i]} />
+    </Reorder.Item>
   );
 }

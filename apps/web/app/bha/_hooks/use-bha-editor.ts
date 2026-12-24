@@ -1,5 +1,5 @@
 import type { BhaDraft } from "@dmr/calculations";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { focusCell } from "@/components/common/data-grid/editable-cell";
 import { history } from "@/components/common/data-grid/grid";
 import { newBha, newComponent } from "@/components/common/hydraulics/drafts";
@@ -10,7 +10,13 @@ import {
   useSaveHydraulics,
 } from "@/hooks/use-hydraulics";
 import { useReportDateGuard } from "@/hooks/use-report-date";
-import { changed, preview } from "../_lib/assembly";
+import {
+  changed,
+  componentColumns,
+  duplicate,
+  preview,
+  toolColumns,
+} from "../_lib/assembly";
 
 export type BhaDay = Day & { snapshot: NonNullable<Day["snapshot"]> };
 type Draft = { day: BhaDay; rows: BhaDraft[] };
@@ -38,23 +44,51 @@ export function useBhaEditor(latest: BhaDay) {
   const mutation = useSaveHydraulics(day);
   const [reloading, setReloading] = useState(false);
   const busy = mutation.isPending || reloading;
-  const result = preview(live ?? rows, day.snapshot, day.rows);
+  const committed = useMemo(
+    () => preview(rows, day.snapshot, day.rows),
+    [rows, day],
+  );
+  const result = live ? preview(live, day.snapshot, day.rows) : committed;
+
+  // Tie feedback to the fields that failed Save, even when rows are reordered.
+  const [failedFields, setFailedFields] = useState<Map<string, Set<string>>>();
+  const visibleErrors = result.tools.map(({ errors }, index) => {
+    const fields = failedFields?.get(rows[index].id);
+    return Object.fromEntries(
+      Object.entries(errors).filter(([field]) => fields?.has(field)),
+    );
+  });
 
   const [componentId, setComponent] = useState<string>();
-  const [collapsed, setCollapsed] = useState<string>();
+  const [expandedIds, setExpandedIds] = useState(() => {
+    const first = rows.find((row) => row.geometry_mode === "detailed");
+    return new Set(first ? [first.id] : []);
+  });
   const [conversion, setConversion] = useState<BhaDraft>();
   const index = Math.max(
     0,
     rows.findIndex((t) => t.id === active),
   );
   const tool = rows[index];
-  const expanded = tool?.geometry_mode === "detailed" && collapsed !== tool.id;
-  const part = expanded
-    ? tool.components.find((c) => c.id === componentId)
-    : undefined;
+  function isExpanded(row: BhaDraft) {
+    return row.geometry_mode === "detailed" && expandedIds.has(row.id);
+  }
+  function setExpanded(id: string, open: boolean) {
+    setExpandedIds((previous) => {
+      if (previous.has(id) === open) return previous;
+      const next = new Set(previous);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+  const part =
+    tool && isExpanded(tool)
+      ? tool.components.find((c) => c.id === componentId)
+      : undefined;
   function activate(id: string, component?: string) {
     select(id);
-    setCollapsed(undefined);
+    if (component) setExpanded(id, true);
     setComponent(component);
   }
   function reveal(id: string) {
@@ -69,10 +103,11 @@ export function useBhaEditor(latest: BhaDay) {
   const conflict =
     !mutation.isPending &&
     hasConflict(day.revision, latest.revision, mutation.error);
-  const canSave = dirty && result.valid && !busy && !conflict;
+  const canSave = dirty && !busy && !conflict;
 
   function reset(next: BhaDay) {
     drafts.delete(key);
+    setFailedFields(undefined);
     setDay(next);
     setRows(next.snapshot.bha);
     setLive(undefined);
@@ -86,31 +121,69 @@ export function useBhaEditor(latest: BhaDay) {
     if (!next.some((t) => t.id === active)) select(next[0]?.id);
     if (!conflict) mutation.reset();
     setRows(next);
-    if (!changed(next, day.snapshot.bha)) drafts.delete(key);
-    else drafts.set(key, { day, rows: next });
+    if (!changed(next, day.snapshot.bha)) {
+      drafts.delete(key);
+      setFailedFields(undefined);
+    } else drafts.set(key, { day, rows: next });
     message("");
   }
 
   function replace(row: BhaDraft) {
     return rows.map((t) => (t.id === row.id ? row : t));
   }
-  function add() {
-    const row = newBha();
+  function add(source?: BhaDraft) {
+    const row = source ? duplicate(source) : newBha();
     commit([...rows, row]);
     activate(row.id);
+    if (row.geometry_mode === "detailed") setExpanded(row.id, true);
     requestAnimationFrame(() => focusCell(row.id));
   }
-  function addComponent() {
+  function addComponent(parent: BhaDraft) {
     const component = newComponent();
-    commit(replace({ ...tool, components: [...tool.components, component] }));
-    activate(tool.id, component.id);
+    commit(
+      replace({ ...parent, components: [...parent.components, component] }),
+    );
+    activate(parent.id, component.id);
     requestAnimationFrame(() => focusCell(component.id));
   }
   function undo(redo = false) {
     if (!busy) commit(redo ? stack.redo(rows) : stack.undo(rows), false);
   }
+  function showValidationErrors() {
+    const failed = new Map<string, Set<string>>();
+    const expanded = new Set(expandedIds);
+    let first: { id: string; col: number } | undefined;
+    result.tools.forEach(({ errors }, index) => {
+      const fields = Object.keys(errors);
+      if (!fields.length) return;
+      const row = rows[index];
+      failed.set(row.id, new Set(fields));
+      if (row.geometry_mode === "detailed") expanded.add(row.id);
+      if (first) return;
+      const component = row.components.find((part) =>
+        componentColumns.some(
+          ({ id }) => errors[`components.${part.id}.${id}`],
+        ),
+      );
+      const col = component
+        ? componentColumns.findIndex(
+            ({ id }) => errors[`components.${component.id}.${id}`],
+          )
+        : toolColumns.findIndex(({ id }) => errors[id]);
+      first = { id: component?.id ?? row.id, col: Math.max(0, col) };
+    });
+    setFailedFields(failed);
+    setExpandedIds(expanded);
+    requestAnimationFrame(() => {
+      if (first) focusCell(first.id, first.col);
+    });
+  }
   async function save() {
     if (!canSave) return false;
+    if (!result.valid) {
+      showValidationErrors();
+      return false;
+    }
     try {
       const next = await mutation.mutateAsync({
         area: "bha",
@@ -135,16 +208,18 @@ export function useBhaEditor(latest: BhaDay) {
     day,
     tool,
     index,
-    expanded,
+    isExpanded,
     part,
     activate,
-    setCollapsed,
+    setExpanded,
     conversion,
     setConversion,
     reveal,
     replace,
     addComponent,
     result,
+    visibleErrors,
+    committedAssembly: committed.assembly,
     dirty,
     conflict,
     canSave,
@@ -155,8 +230,7 @@ export function useBhaEditor(latest: BhaDay) {
     editing,
     commit,
     add,
-    undo,
-    canUndo: stack.canUndo,
+    stack,
     save,
     reset,
     error: mutation.error,

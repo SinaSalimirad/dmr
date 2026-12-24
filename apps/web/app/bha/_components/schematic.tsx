@@ -1,5 +1,6 @@
-import { Focus, ListTree } from "lucide-react";
-import { useState } from "react";
+import { calculateBha } from "@dmr/calculations";
+import { ListTree } from "lucide-react";
+import { useEffect, useState } from "react";
 import { ToolBody } from "@/components/common/hydraulics/tool-body";
 import { Button } from "@/components/ui/button";
 import { Schematic } from "../../wellbore/_components/schematic";
@@ -7,106 +8,80 @@ import type { Editor } from "../_hooks/use-bha-editor";
 import { toolName } from "../_lib/assembly";
 
 export function AssemblySchematic({ e }: { e: Editor }) {
-  const [focus, setFocus] = useState(false);
   const [labels, setLabels] = useState(true);
-  const { assembly, report } = e.result;
-  const { sections, operating } = e.day.snapshot;
-  const {
-    bit_depth: bit,
-    total_depth: td,
-    surface_return_md: reference,
-  } = operating;
-  const relative = bit === null && !!assembly?.length;
-  const range =
-    assembly?.length && (focus || relative)
-      ? { min: assembly.top ?? 0, max: bit ?? assembly.length, relative }
-      : undefined;
-  const intervals = report?.drillString?.intervals;
-  const pipe = !range && intervals?.find((i) => i.kind === "drill_pipe");
-  const configured = assembly?.intervals ?? [];
-  const resolved = intervals?.filter((i) => i.kind === "bha");
-  const parts =
-    !range && resolved
-      ? resolved.map((part, i) => ({
-          ...configured[configured.length - resolved.length + i],
-          ...part,
-        }))
-      : configured.filter((p) => range || p.bottomMD > 0);
+  // Keep the fallback local to the drawing. Calculations and saving use the current draft.
+  const [lastValid, setLastValid] = useState(
+    () =>
+      e.committedAssembly ??
+      calculateBha(e.day.snapshot.bha, e.day.snapshot.operating.bit_depth),
+  );
+  useEffect(() => {
+    if (e.committedAssembly) setLastValid(e.committedAssembly);
+  }, [e.committedAssembly]);
+  if (!e.rows.length) return null;
+  const stale = !e.result.assembly;
+  const assembly = e.result.assembly ?? e.committedAssembly ?? lastValid;
+  if (!assembly.length)
+    return (
+      <aside className="rounded-xl border border-border bg-background p-5">
+        <h3 className="text-base font-semibold">BHA schematic</h3>
+        <output className="block mt-2 text-sm text-subtle">
+          Complete the required fields to draw the assembly.
+        </output>
+      </aside>
+    );
+  const start = assembly.top ?? 0;
+  const parts = assembly.intervals.map((p) => ({
+    ...p,
+    topMD: Math.max(0, p.topMD - start),
+    bottomMD: p.bottomMD - start,
+  }));
   const marks = parts.flatMap((p, i) => {
     if (p.component && !labels && parts[i - 1]?.toolId === p.toolId) return [];
     return [
       {
         id: p.component?.id ?? p.toolId,
-        md: range ? p.topMD : Math.max(0, p.topMD),
+        md: p.topMD,
         title: labels && p.component ? p.component.name : toolName(p.type),
       },
     ];
   });
-  if (pipe)
-    marks.unshift({ id: "uniform", md: pipe.topMD, title: "Drill pipe" });
-  if (!relative && reference > 0)
-    marks.push({ id: "return", md: reference, title: "Return MD" });
   return (
     <div className="min-w-0 space-y-3 [@media(min-width:1151px)_and_(min-height:750px)]:sticky top-3">
       <Schematic
-        data={{
-          geometry: relative ? [] : sections,
-          bit,
-          td: relative ? null : td,
-        }}
+        title="BHA schematic"
+        data={{ geometry: [], bit: null, td: null }}
         active={e.part?.id ?? e.tool?.id}
         select={e.reveal}
+        notice={
+          stale
+            ? "Showing the last valid assembly until the current inputs are valid."
+            : undefined
+        }
         overlay={{
-          range,
+          range: {
+            min: 0,
+            max: assembly.length,
+            relative: true,
+            topLabel: "From BHA top",
+          },
           marks,
-          diameter: Math.max(
-            pipe ? pipe.outerDiameter : 0,
-            ...parts.map((p) => p.outerDiameter),
-          ),
-          fit: () => setFocus(false),
-          controls: (
-            <>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title="Component labels"
-                aria-label="Component labels"
-                aria-pressed={labels}
-                onClick={() => setLabels(!labels)}
-              >
-                <ListTree />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title={focus ? "Full well" : "Focus on BHA"}
-                aria-label="Focus on BHA"
-                aria-pressed={!!range}
-                disabled={!configured.length || relative}
-                onClick={() => setFocus(!focus)}
-              >
-                <Focus />
-              </Button>
-            </>
+          toolIntervals: parts,
+          diameter: Math.max(...parts.map((p) => p.outerDiameter)),
+          controls: parts.some((p) => p.component) && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title="Component labels"
+              aria-label="Component labels"
+              aria-pressed={labels}
+              onClick={() => setLabels(!labels)}
+            >
+              <ListTree />
+            </Button>
           ),
           draw: (y, scale, choose) => (
             <>
-              {pipe && (
-                <g transform={`translate(150 ${y(pipe.topMD)})`}>
-                  <title>Uniform drill pipe</title>
-                  <ToolBody
-                    type="drill_pipe"
-                    color="#72869c"
-                    h={y(pipe.bottomMD) - y(pipe.topMD)}
-                    r={pipe.outerDiameter * scale}
-                    bore={
-                      pipe.innerDiameter === null
-                        ? null
-                        : pipe.innerDiameter * scale
-                    }
-                  />
-                </g>
-              )}
               {parts.map((p) => {
                 const id = p.component?.id ?? p.toolId;
                 const selected = e.part
@@ -115,7 +90,7 @@ export function AssemblySchematic({ e }: { e: Editor }) {
                 const name =
                   toolName(p.type) +
                   (p.component ? ` · ${p.component.name}` : "");
-                const top = y(Math.max(range?.min ?? 0, p.topMD));
+                const top = y(p.topMD);
                 return (
                   // biome-ignore lint/a11y/useSemanticElements: Interactive SVG interval.
                   <g
@@ -162,12 +137,7 @@ export function AssemblySchematic({ e }: { e: Editor }) {
         }}
       />
       <p className="text-center text-xs text-subtle">
-        {relative
-          ? "Relative length · Bit depth unavailable"
-          : range
-            ? "BHA focus · Configured geometry"
-            : "Full well"}{" "}
-        · <span className="text-primary">Selected tool</span> ·{" "}
+        <span className="text-primary">Selected tool</span> ·{" "}
         <span className="text-success">Selected component</span>
       </p>
     </div>

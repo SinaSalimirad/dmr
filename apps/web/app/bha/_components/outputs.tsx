@@ -50,7 +50,9 @@ export function Details({ e }: { e: Editor }) {
           {e.part && `· ${e.part.name}`}
         </h2>
         <span className="text-xs text-subtle">
-          {e.dirty ? "Unsaved preview" : "Daily snapshot"}
+          {e.dirty || e.day.initialSnapshot
+            ? "Unsaved preview"
+            : "Daily snapshot"}
         </span>
       </header>
       {e.tool && (
@@ -81,8 +83,8 @@ export function Details({ e }: { e: Editor }) {
             {fmt(report?.down.minutes)} min
           </p>
         ) : null}
-        {tools.map(
-          ({ errors }, i) =>
+        {e.visibleErrors.map(
+          (errors, i) =>
             Object.keys(errors).length > 0 && (
               <p key={e.rows[i].id} className="text-destructive">
                 Tool {i + 1} · {[...new Set(Object.values(errors))].join(" ")}

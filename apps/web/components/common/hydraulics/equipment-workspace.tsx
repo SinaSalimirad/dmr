@@ -15,13 +15,16 @@ type EditorProps = {
 export function EquipmentWorkspace({
   title,
   Editor,
+  allowDraft = false,
 }: {
   title: string;
+  allowDraft?: boolean;
   Editor: ComponentType<EditorProps>;
 }) {
   const [date] = useReportDate();
   const query = useEquipment(date);
   const day = query.data?.date === date ? query.data : undefined;
+  const snapshot = day?.snapshot ?? (allowDraft ? day?.initialSnapshot : null);
   return (
     <div className={workspace}>
       {(query.error || query.isPaused) && (
@@ -32,10 +35,10 @@ export function EquipmentWorkspace({
           </Button>
         </p>
       )}
-      {day?.snapshot ? (
+      {day && snapshot ? (
         <Editor
           key={JSON.stringify([day.wellId, date])}
-          latest={{ ...day, snapshot: day.snapshot }}
+          latest={{ ...day, snapshot }}
           reload={() => query.refetch()}
         />
       ) : (

@@ -14,7 +14,7 @@ export function newBha(): BhaDraft {
 export function newComponent(): ComponentDraft {
   return {
     id: newId(),
-    name: "",
+    name: "untitled",
     length: null,
     outer_diameter: null,
     inner_diameter: null,

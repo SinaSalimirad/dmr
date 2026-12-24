@@ -9,6 +9,7 @@ import { sha256 } from "../../utils/crypto";
 import { lockWell } from "../well/repository";
 import * as repo from "./repository";
 import {
+  type HydraulicInputs,
   type HydraulicRequest,
   InvalidInputs,
   RevisionConflict,
@@ -31,6 +32,12 @@ export function workspace(
     const current = await repo.inputs(tx, id, date);
     const revisionOf = (inputs: typeof current) =>
       sha256(JSON.stringify([id, date, inputs, geometry, rows]));
+    const initialInputs: HydraulicInputs = {
+      sections: geometry,
+      bha: [],
+      pumps: [],
+      operating: emptyOperating,
+    };
     let inputs = current;
     if (request) {
       if (request.revision !== revisionOf(current))
@@ -38,27 +45,19 @@ export function workspace(
       const c = request.change;
       if (c.area === "initialize") {
         if (current) throw new RevisionConflict();
-        inputs = c.source
-          ? await repo.inputs(tx, id, c.source)
-          : {
-              sections: geometry,
-              bha: [],
-              pumps: [],
-              operating: emptyOperating,
-            };
+        inputs = c.source ? await repo.inputs(tx, id, c.source) : initialInputs;
         if (!inputs)
           throw new InvalidInputs("Source date has no hydraulic inputs.");
+      } else if (c.area === "bha") {
+        inputs = {
+          ...(current ?? initialInputs),
+          bha: c.rows.map((r) => valid(validateBha(r))),
+        };
       } else {
         if (!current) throw new InvalidInputs("Initialize this date first.");
         switch (c.area) {
           case "geometry":
             inputs = { ...current, sections: geometry };
-            break;
-          case "bha":
-            inputs = {
-              ...current,
-              bha: c.rows.map((r) => valid(validateBha(r))),
-            };
             break;
           case "pumps":
             inputs = {
@@ -90,6 +89,7 @@ export function workspace(
       date,
       revision,
       snapshot,
+      initialSnapshot: snapshot ? null : { ...initialInputs, revision },
       rows,
       report: snapshot ? calculateReport(snapshot, rows) : null,
     };

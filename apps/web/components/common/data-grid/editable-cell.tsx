@@ -21,11 +21,37 @@ export function focusCell(row: string, col = 0) {
   target?.focus({ preventScroll: true });
   target?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
+// Follow visible rows across nested component groups,
+// skipping the add-component controls and keeping dimensions in the same column.
+function navigationTarget(
+  cell: HTMLTableCellElement | null,
+  step: number,
+  col: number,
+  key: string,
+) {
+  const table =
+    cell?.closest("table[data-slot=table]") ?? cell?.closest("table");
+  const row = cell?.closest("tr");
+  if (!table || !row || !cell) return;
+  if (!step) return row.querySelector<HTMLElement>(`[data-col="${col}"]`);
+  const rows = Array.from(table.querySelectorAll("tr"));
+  for (let i = rows.indexOf(row) + step; i >= 0 && i < rows.length; i += step) {
+    const next = rows[i];
+    if (next.closest("[inert]")) continue;
+    const fields = next.querySelectorAll<HTMLElement>(":scope > [data-col]");
+    if (!fields.length) continue;
+    if (key === "Tab") return fields[step > 0 ? 0 : fields.length - 1];
+    const aligned = next.cells[cell.cellIndex];
+    if (aligned?.hasAttribute("data-col")) return aligned;
+  }
+}
+
 export function EditableCell<T extends { id: string }>({
   row,
   className,
   column,
   index,
+  rowNumber,
   col,
   width,
   disableEnterNavigation = false,
@@ -43,6 +69,7 @@ export function EditableCell<T extends { id: string }>({
   className?: string;
   column: Column<T>;
   index: number;
+  rowNumber?: string;
   col: number;
   width: number;
   disableEnterNavigation?: boolean;
@@ -66,7 +93,7 @@ export function EditableCell<T extends { id: string }>({
   const cell = useRef<HTMLTableCellElement>(null);
   const raw = String(row[column.id] ?? "");
   const disabled = column.disabled?.(row);
-  const name = `${column.label}, row ${index + 1}`;
+  const name = `${column.label}, row ${rowNumber ?? index + 1}`;
   const focusInput = useCallback(
     (node: HTMLInputElement | null) => {
       if (!node) return;
@@ -174,11 +201,12 @@ export function EditableCell<T extends { id: string }>({
         }
         const next = destination(key, e.shiftKey, index, col, width);
         if (next) {
-          const target = cell.current
-            ?.closest("tbody")
-            ?.rows[next[0]]?.querySelector<HTMLElement>(
-              `[data-col="${next[1]}"]`,
-            );
+          const target = navigationTarget(
+            cell.current,
+            next[0] - index,
+            next[1],
+            key,
+          );
           if (target) {
             e.preventDefault();
             if (draft !== null && e.target instanceof HTMLInputElement)
