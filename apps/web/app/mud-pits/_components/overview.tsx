@@ -1,5 +1,7 @@
 import { ArrowUpRight, Clock3, Layers, RefreshCw, Waves } from "lucide-react";
 import Link from "next/link";
+import { MetricSummary } from "@/components/common/engineering";
+import { fmt as formatNumber } from "@/lib/engineering-format";
 import { cn } from "@/lib/utils";
 import type { evaluate } from "../_lib/readings";
 import { fmt } from "../_lib/readings";
@@ -14,25 +16,15 @@ export function Summary({ inventory, report }: Results) {
     [Clock3, "Total circulation", report?.tct.minutes, "min", "text-primary"],
   ] as const;
   return (
-    <article
-      className={cn(card, "grid grid-cols-2 gap-y-4 py-5 sm:grid-cols-4")}
-    >
-      {items.map(([Icon, name, value, unit, color]) => (
-        <div
-          key={name}
-          className="border-border px-[clamp(14px,2vw,38px)] text-subtle not-first:border-l"
-        >
-          <p className="mb-1 flex items-center gap-2 font-medium">
-            <Icon size={17} className={color} />
-            {name}
-          </p>
-          <strong className="mr-1 text-xl font-semibold tracking-tight text-foreground sm:text-[26px]">
-            {fmt(value)}
-          </strong>{" "}
-          {unit}
-        </div>
-      ))}
-    </article>
+    <MetricSummary
+      items={items.map(([icon, name, value, unit, color]) => [
+        icon,
+        name,
+        unit === "min" ? formatNumber(value) : fmt(value),
+        unit,
+        color,
+      ])}
+    />
   );
 }
 export function Inventory({ inventory: i }: Pick<Results, "inventory">) {
@@ -143,14 +135,7 @@ export function Loop({
             )}
           >
             <dt>{name}</dt>
-            <dd>
-              {value == null
-                ? "—"
-                : `${value.toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })} bbl`}
-            </dd>
+            <dd>{value == null ? "—" : `${formatNumber(value)} bbl`}</dd>
           </div>
         ))}
       </dl>

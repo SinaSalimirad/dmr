@@ -56,7 +56,7 @@ export function EditableCell<T extends { id: string }>({
   activate?: () => void;
   preview?: (value: string | undefined) => void;
   change: (value: string | null) => void;
-  paste: (text: string) => void;
+  paste: (text: string) => boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -136,8 +136,7 @@ export function EditableCell<T extends { id: string }>({
         const text = e.clipboardData.getData("text/plain");
         if (draft === null || /[\t\n]/.test(text)) {
           e.preventDefault();
-          if (draft !== null) cancel();
-          paste(text);
+          if (paste(text) && draft !== null) cancel();
         }
       }}
       onKeyDownCapture={(e) => {
@@ -203,7 +202,7 @@ export function EditableCell<T extends { id: string }>({
             const option = column.options.find((v) =>
               v.startsWith(key.toLowerCase()),
             );
-            if (option) change(option);
+            if (option && option !== raw) change(option);
             e.stopPropagation();
           } else begin(key === "F2" || column.options ? raw : key);
         }

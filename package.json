@@ -17,7 +17,7 @@
     "format:check": "biome format .",
     "check": "biome check .",
     "check:fix": "biome check --write .",
-    "typecheck": "bun run --filter @dmr/* typecheck"
+    "typecheck": "bun run --filter @dmr/* typecheck && tsc -p tests"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.2",

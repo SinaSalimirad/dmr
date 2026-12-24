@@ -7,6 +7,7 @@ import {
 import { WELLBORE_SECTION_TYPE } from "@dmr/constants";
 import { type Section, wellbore } from "@dmr/validations/wellbore";
 import type { Column } from "@/components/common/data-grid/grid";
+import { fmt as formatNumber } from "@/lib/engineering-format";
 
 const open = (r: Section) => r.section_type === "open_hole";
 export const columns: Column<Section>[] = [
@@ -34,8 +35,7 @@ export function numberOf(row: Section, key: keyof Section) {
   const result = wellbore.shape[key].safeParse(row[key]);
   return result.success && typeof result.data === "number" ? result.data : null;
 }
-export const fmt = (n: number | null | undefined) =>
-  n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+export const fmt = (n: number | null | undefined) => formatNumber(n, 4, 0);
 export function comparison(actual: number | null, plan: number | null) {
   if (actual === null || plan === null) return "Comparison unavailable";
   const delta = actual - plan;
@@ -100,12 +100,12 @@ export function preview(rows: Section[], snapshot?: HydraulicsSnapshot | null) {
   const shoe = shoes.length ? Math.max(...shoes) : null;
   let volume: number | null = null;
   let warning = "";
-  if (!errors.size && geometry.length && td !== null && bit !== null) {
+  if (!errors.size && geometry.length && td !== null) {
     try {
       volume = calculateWellbore({
         sections: toWellboreInputs(geometry),
         totalDepth: td,
-        bitDepth: bit,
+        bitDepth: bit ?? td,
         surfaceReturnMD: surface,
       }).holeVolumeToTotalDepthBbl;
     } catch (e) {

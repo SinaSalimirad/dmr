@@ -15,7 +15,7 @@ import { fmt, type Results, routedPumps, type Value } from "../_lib/model";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Collapsible.Root className={card}>
+    <Collapsible.Root className={`${card} print:break-inside-avoid`}>
       <Collapsible.Trigger
         className={
           cardHeader +
@@ -27,7 +27,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         {title}
         <ChevronDown size={16} />
       </Collapsible.Trigger>
-      <Collapsible.Panel className="border-t">{children}</Collapsible.Panel>
+      <Collapsible.Panel
+        keepMounted
+        hidden={false}
+        className={({ open }) =>
+          open ? "border-t border-border" : "hidden print:block"
+        }
+      >
+        {children}
+      </Collapsible.Panel>
     </Collapsible.Root>
   );
 }
@@ -79,16 +87,16 @@ export function Details(data: Results) {
                   {fmt(p.output?.actualGallonsPerStroke, 4)}
                 </TableCell>
                 <TableCell>
-                  {fmt(p.output?.actualBarrelsPerStroke, 5)}
+                  {fmt(p.output?.actualBarrelsPerStroke, 6)}
                 </TableCell>
                 <TableCell>{fmt(p.output?.flowRateGpm)}</TableCell>
-                <TableCell>{fmt(p.strokes, 0)}</TableCell>
+                <TableCell>{fmt(p.strokes)}</TableCell>
               </TableRow>
             ))}
             <TableRow className="font-semibold">
               <TableCell colSpan={5}>Total</TableCell>
               <TableCell>{fmt(r.pumpSystem?.totalFlowRateGpm)}</TableCell>
-              <TableCell>{fmt(r.totalStrokes, 0)}</TableCell>
+              <TableCell>{fmt(r.totalStrokes)}</TableCell>
             </TableRow>
           </TableBody>
         </Table>
@@ -124,7 +132,7 @@ export function Details(data: Results) {
             ["Surface to bit", r.down.minutes, "min"],
             ["Bottoms up", r.bottomsUp?.minutes, "min"],
             ["Bottoms up hours", r.bottomsUp?.hours, "h"],
-            ["Bottoms up strokes", r.totalStrokes, "strokes", 0],
+            ["Bottoms up strokes", r.totalStrokes, "strokes"],
             ["Down + up", r.inHole.minutes, "min"],
             ["Active pit turnover", r.turnover.minutes, "min"],
             ["Total circulation", r.tct.minutes, "min"],

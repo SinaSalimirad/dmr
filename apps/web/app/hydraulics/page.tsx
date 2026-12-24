@@ -1,9 +1,11 @@
 "use client";
-import { RefreshCw } from "lucide-react";
 
+import { RefreshCw } from "lucide-react";
+import { LoadingWorkspace } from "@/components/common/engineering";
 import { Button } from "@/components/ui/button";
 import { useEquipment } from "@/hooks/use-hydraulics";
 import { useReportDate } from "@/hooks/use-report-date";
+import { reportDate } from "@/lib/report-date";
 import { Initialize } from "./_components/initialize";
 import { ResultsView } from "./_components/results";
 
@@ -12,7 +14,7 @@ export default function Page() {
   const query = useEquipment(date);
   const day = query.data?.date === date ? query.data : null;
   return (
-    <div className="min-h-screen bg-workspace text-foreground text-[13px] tabular-nums">
+    <div className="hydraulic-report min-h-screen bg-workspace text-foreground text-[13px] tabular-nums">
       <div className="mx-auto max-w-[1800px] space-y-5 p-4 lg:p-8">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -25,8 +27,12 @@ export default function Page() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{day?.well}</span>
+            {date && (
+              <span className="hidden print:inline">{reportDate(date)}</span>
+            )}
             <Button
               variant="outline"
+              className="print:hidden"
               disabled={!date || query.isFetching}
               onClick={() => query.refetch()}
             >
@@ -40,7 +46,7 @@ export default function Page() {
             {query.error?.message ?? "Offline. Reconnect and refresh."}
           </p>
         ) : !day ? (
-          <p>Loading hydraulics…</p>
+          <LoadingWorkspace />
         ) : day.report && day.snapshot ? (
           <ResultsView
             key={day.date + day.well}

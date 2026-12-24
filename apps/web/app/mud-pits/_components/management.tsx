@@ -82,6 +82,12 @@ export function Management({
   error?: string;
 }) {
   const [problem, setProblem] = useState("");
+  const assigned = new Map<string, number>();
+  if (panel.kind === "systems")
+    for (const row of data.rows) {
+      const key = row.mud_system_id;
+      if (key) assigned.set(key, (assigned.get(key) ?? 0) + 1);
+    }
   const list = panel.kind === "systems";
   const pit = panel.kind === "pit";
   const id = panel.kind === "systems" ? undefined : panel.id;
@@ -140,12 +146,7 @@ export function Management({
                         {s.name}
                       </TableCell>
                       <TableCell>{types[s.type]}</TableCell>
-                      <TableCell>
-                        {
-                          data.rows.filter((r) => r.mud_system_id === s.id)
-                            .length
-                        }
-                      </TableCell>
+                      <TableCell>{assigned.get(s.id) ?? 0}</TableCell>
                       <TableCell>
                         <Actions
                           kind="system"

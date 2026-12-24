@@ -1,0 +1,81 @@
+.overview-drawing aside > article svg[viewBox] {
+  max-height: clamp(310px, 43vh, 390px);
+}
+@media screen {
+  .overview-drawing aside > article svg[viewBox]:not(.w-full) {
+    max-height: none;
+  }
+}
+.overview-drawing aside > article > :is(header, footer) {
+  padding-block: 10px;
+}
+@media screen and (min-width: 1024px) and (max-height: 820px) {
+  .daily-overview > div,
+  .daily-overview article.grid {
+    padding-block: 10px;
+  }
+  .daily-overview > div > :not(:last-child),
+  .overview-grid article:not(:last-child) {
+    margin-bottom: 10px;
+  }
+  .overview-grid article > header {
+    padding-block: 8px;
+  }
+  .overview-grid article > a {
+    padding-block: 5px;
+  }
+}
+@media print {
+  @page overview {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  body:has(.daily-overview) {
+    page: overview;
+    height: auto;
+    display: block;
+  }
+  body:has(.daily-overview) > :is(nav, #robbin),
+  .daily-overview :is(aside button, dialog, [role="alert"] button) {
+    display: none;
+  }
+  .daily-overview {
+    --workspace: white;
+    --background: white;
+    --foreground: #17283e;
+    --subtle: #465976;
+    --border: #dde5ef;
+    --primary: #185adc;
+    --success: #087968;
+    print-color-adjust: exact;
+    min-height: auto;
+    font-size: 11px;
+  }
+  .daily-overview > div {
+    padding: 0;
+  }
+  .overview-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .daily-overview :is(article, section) {
+    overflow: visible;
+    break-inside: avoid;
+  }
+  .daily-overview article.grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .daily-overview article.grid button {
+    padding-inline: 8px;
+  }
+  .overview-drawing aside > article > div {
+    overflow: visible;
+    max-height: none;
+  }
+  .overview-drawing aside > article svg[viewBox] {
+    width: 100%;
+    max-height: 420px;
+  }
+  .overview-drawing > div {
+    position: static;
+  }
+}

@@ -240,10 +240,12 @@ export function ReadingsTable({
                           commit(
                             pasteReadings(rows, systems, r.index, col, text),
                           );
+                          return true;
                         } catch (e) {
                           message(
                             e instanceof Error ? e.message : "Paste failed.",
                           );
+                          return false;
                         }
                       }}
                     />

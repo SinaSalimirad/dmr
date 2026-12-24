@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { ArrowUpFromLine, Clock3, Gauge, Info, Layers } from "lucide-react";
 import Link from "next/link";
+import { MetricSummary } from "@/components/common/engineering";
 import { card, cardHeader, cardTitle } from "../../wellbore/_components/styles";
 import { useIntervalSelection } from "../_hooks/use-interval-selection";
 import {
@@ -22,40 +23,10 @@ export function ResultsView(data: Results) {
   const { rows, selected, select, selectFromSchematic } =
     useIntervalSelection(data);
   const flow = r.pumpSystem?.totalFlowRateGpm;
-  const metrics = [
-    [Gauge, "Flow rate", flow, "gpm", "text-primary"],
-    [Layers, "Annular volume", r.totalAnnularVolumeBbl, "bbl", "text-success"],
-    [
-      ArrowUpFromLine,
-      "Bottoms up",
-      r.bottomsUp?.minutes,
-      "min",
-      "text-success",
-    ],
-    [Clock3, "Total circulation", r.tct.minutes, "min", "text-planned"],
-  ] as const;
   return (
     <>
-      <article
-        className={`${card} grid grid-cols-2 gap-y-4 py-5 sm:grid-cols-4`}
-      >
-        {metrics.map(([Icon, name, value, unit, color]) => (
-          <div
-            key={name}
-            className="border-border px-[clamp(14px,2vw,38px)] text-subtle not-first:border-l"
-          >
-            <p className="mb-1 flex items-center gap-2 font-medium">
-              <Icon size={17} className={color} />
-              {name}
-            </p>
-            <strong className="mr-1 text-xl font-semibold tracking-tight text-foreground sm:text-[26px]">
-              {fmt(value)}
-            </strong>{" "}
-            {unit}
-          </div>
-        ))}
-      </article>
-      <div className="grid items-start gap-5 min-[1151px]:grid-cols-[minmax(0,7fr)_minmax(350px,3fr)]">
+      <ReportMetrics report={r} />
+      <div className="grid items-start gap-5 print:block print:space-y-4 min-[1151px]:grid-cols-[minmax(0,7fr)_minmax(350px,3fr)]">
         <div className="min-w-0 space-y-5">
           <Timeline {...data} />
           <Intervals
@@ -79,45 +50,109 @@ export function ResultsView(data: Results) {
   );
 }
 
-function Timeline(data: Results) {
-  const r = data.report;
-  const pumps = routedPumps(data);
+export function ReportMetrics({ report: r }: { report: Report | null }) {
+  const metrics = [
+    [
+      Gauge,
+      "Flow rate",
+      r?.pumpSystem?.totalFlowRateGpm,
+      "gpm",
+      "text-primary",
+      "Combined output of routed pumps.",
+    ],
+    [
+      Layers,
+      "Annular volume",
+      r?.totalAnnularVolumeBbl,
+      "bbl",
+      "text-success",
+      "Return volume between the bit and surface reference.",
+    ],
+    [
+      ArrowUpFromLine,
+      "Bottoms up",
+      r?.bottomsUp?.minutes,
+      "min",
+      "text-success",
+      "Travel time from the bit to the return reference.",
+    ],
+    [
+      Clock3,
+      "Total circulation",
+      r?.tct.minutes,
+      "min",
+      "text-planned",
+      "Down string, annulus return and active pit turnover.",
+    ],
+  ] as const;
+  return (
+    <MetricSummary
+      items={metrics.map(([icon, name, value, unit, color, hint]) => [
+        icon,
+        name,
+        fmt(value),
+        unit,
+        color,
+        hint,
+      ])}
+    />
+  );
+}
+export function Timeline({
+  report: r,
+  snapshot,
+  compact = false,
+  dependency,
+}: {
+  report: Report | null;
+  snapshot: Results["snapshot"] | null;
+  compact?: boolean;
+  dependency?: string;
+}) {
+  const pumps = r && snapshot ? routedPumps({ report: r, snapshot }) : [];
   const stages = timeline(r);
-  const noFlow = r.pumpSystem?.totalFlowRateGpm === 0;
+  const noFlow = r?.pumpSystem?.totalFlowRateGpm === 0;
   return (
     <article className={`${card} pb-5`}>
       <header className={cardHeader}>
         <h2 className={`${cardTitle} flex items-center gap-2`}>
           Circulation time
-          <Popover.Root>
-            <Popover.Trigger
-              aria-label="Engineering assumptions"
-              className="text-subtle"
-            >
-              <Info size={16} />
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Positioner sideOffset={6}>
-                <Popover.Popup className="max-w-xs rounded-lg border bg-background p-3 text-sm text-foreground shadow">
-                  {assumptions}
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
+          {!compact && (
+            <Popover.Root>
+              <Popover.Trigger
+                aria-label="Engineering assumptions"
+                className="text-subtle print:hidden"
+              >
+                <Info size={16} />
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner sideOffset={6}>
+                  <Popover.Popup className="max-w-xs rounded-lg border bg-background p-3 text-sm text-foreground shadow">
+                    {assumptions}
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          )}
         </h2>
         <span className="text-xs text-subtle">
-          {pumps.length === 1
-            ? `${fmt(pumps[0].spm, 2, 0)} spm`
-            : `${pumps.length} routed pumps`}
-          {r.totalStrokes != null &&
-            ` · ${fmt(r.totalStrokes, 0)} strokes to surface`}
+          {compact
+            ? r?.tct.minutes != null
+              ? "Calculated"
+              : "Unavailable"
+            : pumps.length === 1
+              ? `${fmt(pumps[0].spm, 2, 0)} spm`
+              : `${pumps.length} routed pumps`}
+          {!compact &&
+            r?.totalStrokes != null &&
+            ` · ${fmt(r.totalStrokes)} strokes to surface`}
         </span>
       </header>
       <div className="px-[18px]">
         <div className="flex items-center justify-between font-medium">
           One circulation{" "}
           <span className="text-base font-semibold">
-            {noFlow ? "No flow" : `${fmt(r.tct.minutes)} min`}
+            {noFlow ? "No flow" : `${fmt(r?.tct.minutes)} min`}
           </span>
         </div>
         {stages[0].percent !== null && (
@@ -157,6 +192,17 @@ function Timeline(data: Results) {
             ))}
           </Tooltip.Provider>
         </div>
+        {compact && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs print:hidden">
+            {dependency && <span className="text-subtle">{dependency}</span>}
+            <Link
+              className="ml-auto font-medium text-primary"
+              href="/hydraulics"
+            >
+              Open Hydraulics ↗
+            </Link>
+          </div>
+        )}
       </div>
     </article>
   );

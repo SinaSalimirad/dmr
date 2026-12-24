@@ -20,6 +20,7 @@ export function UnsavedChangesDialog() {
       }}
     >
       <AlertDialogContent
+        data-theme="engineering"
         onKeyDown={(event) => {
           if (event.ctrlKey || event.metaKey) event.stopPropagation();
         }}

@@ -1,6 +1,8 @@
 import type { Section } from "@dmr/validations/wellbore";
 import { ArrowDownToLine, Drill, GlassWater, Info, Layers } from "lucide-react";
 import { label } from "@/components/common/data-grid/grid";
+import { MetricSummary } from "@/components/common/engineering";
+import { fmt as formatNumber } from "@/lib/engineering-format";
 import { cn } from "@/lib/utils";
 import { comparison, fmt, numberOf, type preview } from "../_lib/model";
 import { card, cardHeader, cardTitle } from "./styles";
@@ -12,37 +14,12 @@ export function Summary({ data }: { data: ReturnType<typeof preview> }) {
     [
       GlassWater,
       "Hole volume to TD",
-      data.volume?.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }) ?? "—",
+      formatNumber(data.volume),
       "bbl",
+      "text-success",
     ],
   ] as const;
-  return (
-    <article
-      className={cn(card, "grid grid-cols-2 gap-y-4 py-5 sm:grid-cols-4")}
-    >
-      {metrics.map(([Icon, name, value, unit]) => (
-        <div
-          key={name}
-          className="border-border px-[clamp(14px,2vw,38px)] text-subtle not-first:border-l"
-        >
-          <p className="mb-[5px] flex items-center gap-2 font-medium">
-            <Icon
-              size={17}
-              className={unit === "bbl" ? "text-success" : "text-primary"}
-            />
-            {name}
-          </p>
-          <strong className="mr-1 text-xl font-semibold tracking-[-0.03em] text-foreground min-[601px]:text-[26px]">
-            {value}
-          </strong>{" "}
-          {unit}
-        </div>
-      ))}
-    </article>
-  );
+  return <MetricSummary items={metrics} />;
 }
 export function Comparison({ row }: { row?: Section }) {
   const actual = row ? numberOf(row, "bottom_md") : null;

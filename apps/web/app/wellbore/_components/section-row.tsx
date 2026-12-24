@@ -123,8 +123,10 @@ export function SectionRow({
                       : result.error.issues[0].message;
                   }),
                 );
+                return true;
               } catch (e) {
                 message(e instanceof Error ? e.message : "Paste failed.");
+                return false;
               }
             }}
           />

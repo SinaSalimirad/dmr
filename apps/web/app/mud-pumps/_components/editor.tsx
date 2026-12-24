@@ -1,5 +1,6 @@
-import { LoaderCircle, Plus, Save, Undo2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
+import { EditorActions } from "@/components/common/hydraulics/editor-actions";
 import { Button } from "@/components/ui/button";
 import type { Day } from "@/hooks/use-hydraulics";
 
@@ -45,25 +46,10 @@ export function Editor({
             <Plus />
             Add pump
           </Button>
-          <Button
-            variant="outline"
-            disabled={e.busy || !e.canUndo}
-            onClick={() => e.undo()}
-          >
-            <Undo2 />
-            Undo
-          </Button>
-          <Button
-            variant="outline"
-            disabled={e.busy || !e.dirty}
-            onClick={e.conflict ? refresh : () => e.reset(latest)}
-          >
-            Discard
-          </Button>
-          <Button disabled={!e.canSave} onClick={e.save}>
-            {e.busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save
-            changes
-          </Button>
+          <EditorActions
+            editor={e}
+            discard={e.conflict ? refresh : () => e.reset(latest)}
+          />
         </div>
       </header>
       <Summary data={e.result} />

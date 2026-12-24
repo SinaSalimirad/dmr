@@ -8,6 +8,7 @@ export {
   calculateAnnularVelocity,
   calculateAnnularVolume,
 } from "./annulus";
+export { bhaTotals, calculateBha } from "./bha";
 export {
   type AnnularIntervalResult,
   type BottomsUpResult,

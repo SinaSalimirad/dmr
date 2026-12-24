@@ -52,11 +52,19 @@ export function useSaveMudPits(
       }
       return result.data;
     },
-    onSuccess: async (next) => {
+    onSuccess: async (next, change) => {
       await client.cancelQueries({ queryKey: ["mud", data.date] });
       client.setQueryData(["mud", data.date], next);
       onSaved(next);
-      client.invalidateQueries({ queryKey: ["hydraulics", data.date] });
+      // Daily readings affect one report. Tank and system definitions are well-wide.
+      if (change.action === "daily") {
+        await client.invalidateQueries({ queryKey: ["hydraulics", data.date] });
+      } else {
+        await client.invalidateQueries({
+          queryKey: ["mud"],
+          predicate: (q) => q.queryKey[1] !== data.date,
+        });
+      }
     },
   });
 }

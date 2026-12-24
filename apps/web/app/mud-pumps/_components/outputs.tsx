@@ -9,6 +9,7 @@ import {
   Waves,
 } from "lucide-react";
 import Link from "next/link";
+import { MetricSummary } from "@/components/common/engineering";
 import {
   Table,
   TableBody,
@@ -52,25 +53,7 @@ export function Summary({ data }: { data: Preview }) {
       "text-primary",
     ],
   ] as const;
-  return (
-    <article className={`${card} grid grid-cols-2 gap-y-4 py-5 sm:grid-cols-4`}>
-      {metrics.map(([Icon, name, value, unit, color]) => (
-        <div
-          key={name}
-          className="border-border px-[clamp(14px,2vw,38px)] text-subtle not-first:border-l"
-        >
-          <p className="mb-1 flex items-center gap-2 font-medium">
-            <Icon size={17} className={color} />
-            {name}
-          </p>
-          <strong className="mr-1 text-xl font-semibold tracking-tight text-foreground sm:text-[26px]">
-            {value}
-          </strong>{" "}
-          {unit}
-        </div>
-      ))}
-    </article>
-  );
+  return <MetricSummary items={metrics} />;
 }
 
 export function Diagnostics({ data }: { data: Preview }) {

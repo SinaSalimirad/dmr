@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 const links = [
+  ["", "Daily overview"],
   ["wellbore", "Wellbore"],
   ["bha", "BHA"],
   ["drill-string", "Drill String"],
@@ -13,7 +14,7 @@ export function HydraulicLinks() {
     <nav aria-label="Circulation" className="flex flex-wrap gap-2">
       {links.map(([href, label]) => (
         <Link
-          className="rounded-md border bg-background px-3 py-2 text-sm font-medium hover:bg-muted"
+          className="rounded-md border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-muted"
           key={href}
           href={`/${href}`}
         >

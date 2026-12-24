@@ -37,7 +37,7 @@ export function Initialize({ day }: { day: Day }) {
           Source report{" "}
           <input
             type="date"
-            className="rounded border p-2"
+            className="h-9 rounded-md border border-border bg-background px-3 outline-primary"
             value={source}
             onChange={(e) => setSource(e.target.value)}
           />

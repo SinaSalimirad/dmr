@@ -1,8 +1,8 @@
-export const card =
-  "min-w-0 overflow-hidden rounded-xl border border-border bg-background text-foreground";
-export const header =
-  "flex flex-wrap items-center justify-between gap-2 px-5 py-4";
-export const title = "text-base font-semibold tracking-tight";
+export {
+  card,
+  cardHeader as header,
+  cardTitle as title,
+} from "@/components/common/engineering-styles";
 export const tone = {
   active: "text-success",
   reserve: "text-planned",

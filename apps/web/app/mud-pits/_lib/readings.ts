@@ -6,6 +6,7 @@ import {
   tank,
 } from "@dmr/calculations";
 import { type MudChange, mudChange } from "@dmr/validations/mud";
+import { fmt as formatNumber } from "@/lib/engineering-format";
 import {
   type Column,
   pasteRows,
@@ -34,7 +35,7 @@ export const types = {
   brine: "Brine",
 };
 export const fmt = (n: number | null | undefined, d = 2) =>
-  n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
+  formatNumber(n, d, 0);
 export function reading(pit: Pit, old?: Snapshot): Reading {
   return {
     id: pit.id,

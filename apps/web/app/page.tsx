@@ -1,14 +1,10 @@
-import { HydraulicLinks } from "@/components/common/hydraulic-links";
+import EngineeringLayout from "@/components/common/engineering-layout";
+import { Dashboard } from "@/components/dashboard/dashboard";
+import "./overview.css";
 export default function Home() {
   return (
-    <main className="mx-auto max-w-5xl space-y-5 p-8">
-      <h1 className="text-2xl font-semibold">Drilling & mud report</h1>
-      <HydraulicLinks />
-      <p className="text-muted-foreground">
-        Enter actual wellbore geometry, then open Hydraulics to initialize a
-        report date. Add the string, pumps and daily pit readings to calculate
-        circulation times.
-      </p>
-    </main>
+    <EngineeringLayout>
+      <Dashboard />
+    </EngineeringLayout>
   );
 }

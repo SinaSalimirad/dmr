@@ -76,7 +76,7 @@ export function Intervals({
           <Popover.Root>
             <Popover.Trigger
               aria-label="Visible columns"
-              className="rounded border p-1.5 hover:text-primary"
+              className="rounded border border-border p-1.5 hover:text-primary print:hidden"
             >
               <Columns3 size={16} />
             </Popover.Trigger>
@@ -187,7 +187,9 @@ export function Intervals({
       )}
       <footer className={cardFooter}>
         <span>Total return path · {md(path)} ft</span>
-        <output>{message || "Focus MD · Ctrl+C to copy row"}</output>
+        <output className="print:hidden">
+          {message || "Focus MD · Ctrl+C to copy row"}
+        </output>
         <strong className="text-foreground">
           {fmt(report.totalAnnularVolumeBbl)} bbl /{" "}
           {fmt(report.bottomsUp?.minutes)} min

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { ResultsView } from "../apps/web/app/hydraulics/_components/results";
+import type { Snapshot as HydraulicsSnapshot } from "../apps/web/app/hydraulics/_lib/model";
 import {
   fmt,
   intervals,
@@ -9,11 +10,7 @@ import {
 } from "../apps/web/app/hydraulics/_lib/model";
 import { depthY } from "../apps/web/app/wellbore/_lib/model";
 import { reportDate } from "../apps/web/lib/report-date";
-import {
-  calculateReport,
-  type HydraulicsSnapshot,
-  type PitReading,
-} from "../packages/calculations/src";
+import { calculateReport, type PitReading } from "../packages/calculations/src";
 
 const section = { outer_diameter: null, linear_weight: null, grade: null };
 const pump = {

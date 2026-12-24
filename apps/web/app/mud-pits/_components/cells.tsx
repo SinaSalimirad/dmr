@@ -3,6 +3,7 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import { ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import { label } from "@/components/common/data-grid/grid";
+import { StatusBadge } from "@/components/common/engineering";
 import {
   Select,
   SelectContent,
@@ -22,9 +23,8 @@ import { field, tone } from "./styles";
 
 export function Status({ status }: { status: Reading["status"] }) {
   return (
-    <span
+    <StatusBadge
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
         tone[status],
         status === "active"
           ? "bg-success/10"
@@ -33,9 +33,8 @@ export function Status({ status }: { status: Reading["status"] }) {
             : "bg-slate-400/10",
       )}
     >
-      <span className="size-1.5 rounded-full bg-current" />
       {label(status)}
-    </span>
+    </StatusBadge>
   );
 }
 

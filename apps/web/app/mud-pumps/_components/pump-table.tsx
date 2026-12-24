@@ -11,6 +11,7 @@ import {
   focusCell,
 } from "@/components/common/data-grid/editable-cell";
 import { destination } from "@/components/common/data-grid/grid";
+import { StatusBadge } from "@/components/common/engineering";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -49,17 +50,7 @@ function Badge({ status }: { status: Pump["status"] }) {
         : status === "Missing SPM"
           ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
           : "bg-slate-400/10 text-subtle";
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-        color,
-      )}
-    >
-      <span className="size-1.5 rounded-full bg-current" />
-      {status}
-    </span>
-  );
+  return <StatusBadge className={color}>{status}</StatusBadge>;
 }
 function Actions({ editor: e, pump: p }: { editor: Editor; pump: Pump }) {
   return (
@@ -200,10 +191,12 @@ export function PumpTable({ editor: e }: { editor: Editor }) {
               function apply(col: number, text: string) {
                 try {
                   commit(paste(rows, r.index, col, text));
+                  return true;
                 } catch (err) {
                   e.message(
                     err instanceof Error ? err.message : "Paste failed.",
                   );
+                  return false;
                 }
               }
               return (

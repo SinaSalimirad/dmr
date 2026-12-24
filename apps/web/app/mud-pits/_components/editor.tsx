@@ -1,5 +1,7 @@
 "use client";
+
 import { FlaskConical, LoaderCircle, Plus, Save, Undo2 } from "lucide-react";
+import { workspace } from "@/components/common/engineering-styles";
 import { Button } from "@/components/ui/button";
 import type { MudData } from "../_hooks/use-mud-pits";
 import { useMudReadings } from "../_hooks/use-mud-readings";
@@ -35,24 +37,23 @@ export function MudPitsEditor({ data: latest }: { data: MudData }) {
         (total, d) => total + Object.keys(d.errors).length,
         0,
       );
-  const missing = data.pits.filter((p) => !rows.some((r) => r.id === p.id));
+  const included = new Set(rows.map((r) => r.id));
+  const missing = data.pits.filter((p) => !included.has(p.id));
   const error = mutation.error?.message;
   return (
-    <section
-      aria-label="Mud pits and systems"
-      className="grid min-h-[80vh] grid-cols-1 content-start gap-5 bg-workspace p-3 text-[13px] text-foreground tabular-nums sm:p-5 xl:px-[34px] xl:pt-7 xl:pb-10 [&_button:enabled]:cursor-pointer"
-    >
+    <section aria-label="Mud pits and systems" className={workspace}>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[28px] font-semibold tracking-tight">
+          <h1 className="text-[28px] font-semibold tracking-tight">
             Mud pits &amp; systems
-          </h2>
+          </h1>
           <p className="text-subtle">
             Daily readings · Only active pits on the loop contribute to
             circulation.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <span className="self-center text-subtle">{data.well}</span>
           <Button
             variant="outline"
             disabled={busy || dirty}

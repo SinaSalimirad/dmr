@@ -5,6 +5,8 @@ import { api } from "@/lib/api";
 
 async function load(date: string) {
   const { data, error } = await api.hydraulics.get({ query: { date } });
+  if (error?.status === 422 && error.value?.message === "Well not found.")
+    throw Error("Well not found.");
   if (error)
     throw Error("Cannot load hydraulics. Check the API, database and well.");
   return data;
@@ -46,7 +48,6 @@ export function useSaveHydraulics(day: Day) {
       const queryKey = ["hydraulics", day.date];
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, next);
-      await client.invalidateQueries({ queryKey: ["mud", day.date] });
     },
   });
 }

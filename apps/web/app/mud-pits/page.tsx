@@ -1,4 +1,7 @@
 "use client";
+import { LoadingWorkspace } from "@/components/common/engineering";
+import { workspace } from "@/components/common/engineering-styles";
+
 import { Button } from "@/components/ui/button";
 import { useReportDate } from "@/hooks/use-report-date";
 import { MudPitsEditor } from "./_components/editor";
@@ -7,14 +10,30 @@ import { useMudPits } from "./_hooks/use-mud-pits";
 export default function Page() {
   const [date] = useReportDate();
   const query = useMudPits(date);
-  if (query.error && !query.data)
+  if ((query.isPaused || query.error) && !query.data)
     return (
-      <div className="p-6">
-        {query.error.message}{" "}
+      <div role="alert" className="p-6">
+        {query.error?.message ?? "Offline. Reconnect and retry."}{" "}
         <Button onClick={() => query.refetch()}>Retry</Button>
       </div>
     );
   if (!query.data || query.data.date !== date)
-    return <p className="p-6">Loading mud pits…</p>;
-  return <MudPitsEditor key={date} data={query.data} />;
+    return (
+      <div className={workspace}>
+        <LoadingWorkspace />
+      </div>
+    );
+  return (
+    <>
+      {(query.isPaused || query.error) && (
+        <p role="alert" className="p-4">
+          Refresh failed. Showing previously loaded readings.{" "}
+          <Button variant="outline" onClick={() => query.refetch()}>
+            Retry
+          </Button>
+        </p>
+      )}
+      <MudPitsEditor key={date} data={query.data} />
+    </>
+  );
 }

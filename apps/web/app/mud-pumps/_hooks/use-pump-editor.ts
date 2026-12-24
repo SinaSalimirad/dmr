@@ -2,6 +2,7 @@ import type { PumpDraft } from "@dmr/calculations";
 import { useEffect, useRef, useState } from "react";
 import { focusCell } from "@/components/common/data-grid/editable-cell";
 import { history } from "@/components/common/data-grid/grid";
+import { useGridShortcuts } from "@/hooks/use-grid-shortcuts";
 import {
   type Day,
   HydraulicConflict,
@@ -32,7 +33,6 @@ export function usePumpEditor(latest: PumpDay) {
   const [stack] = useState(() => history<PumpDraft[]>());
   const [notice, message] = useState("");
   const [active, select] = useState<string>();
-  const [saveRequested, requestSave] = useState(false);
   const editing = useRef(false);
   const mutation = useSaveHydraulics(day);
   const [reloading, setReloading] = useState(false);
@@ -94,37 +94,8 @@ export function usePumpEditor(latest: PumpDay) {
   useEffect(() => {
     if (!dirty && !busy && !editing.current && latest.revision !== day.revision)
       reset(latest);
-    if (saveRequested) {
-      requestSave(false);
-      save();
-    }
   });
-  useEffect(() => {
-    function keys(e: KeyboardEvent) {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      if (e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        if (editing.current && document.activeElement instanceof HTMLElement)
-          document.activeElement.blur();
-        requestSave(true);
-      } else if (e.key.toLowerCase() === "z" && !editing.current) {
-        e.preventDefault();
-        undo(e.shiftKey);
-      }
-    }
-    function warn(e: BeforeUnloadEvent) {
-      if (dirty || editing.current) {
-        e.preventDefault();
-        e.returnValue = true;
-      }
-    }
-    window.addEventListener("keydown", keys);
-    window.addEventListener("beforeunload", warn);
-    return () => {
-      window.removeEventListener("keydown", keys);
-      window.removeEventListener("beforeunload", warn);
-    };
-  });
+  useGridShortcuts({ editing, busy, dirty, save, undo });
   return {
     rows,
     selected,

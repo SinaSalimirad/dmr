@@ -28,7 +28,8 @@ export function HydraulicSchematic({
       if (marks.at(-1)?.title !== title)
         marks.push({ id: row.id, md: row.topMD, title });
     }
-  const hasFlow = flow != null && flow > 0;
+  const blocked = rows.some((row) => row.innerDiameter === 0);
+  const hasFlow = flow != null && flow > 0 && !blocked;
   return (
     <div className="min-w-0 space-y-3 [@media(min-width:1151px)_and_(min-height:750px)]:sticky top-3">
       <Schematic
@@ -176,7 +177,9 @@ export function HydraulicSchematic({
         }}
       />
       <div className="flex justify-center gap-5 text-xs font-medium">
-        {!hasFlow ? (
+        {blocked ? (
+          "Zero ID · Verify flow passage"
+        ) : !hasFlow ? (
           flow === 0 ? (
             "No flow"
           ) : (

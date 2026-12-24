@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { history } from "@/components/common/data-grid/grid";
+import { useGridShortcuts } from "@/hooks/use-grid-shortcuts";
 import { useEquipment } from "@/hooks/use-hydraulics";
 import { useReportDateGuard } from "@/hooks/use-report-date";
 import type { Panel } from "../_components/management";
@@ -18,12 +19,29 @@ export function useMudReadings(latest: MudData) {
   const [notice, message] = useState("");
   const [panel, setPanel] = useState<Panel | null>(null);
   const editing = useRef(false);
-  const [saveRequested, requestSave] = useState(false);
   const hydraulic = useEquipment(data.date);
   const snapshot =
-    hydraulic.isError || hydraulic.isFetching ? null : hydraulic.data?.snapshot;
+    hydraulic.isError ||
+    hydraulic.data?.date !== data.date ||
+    hydraulic.data.well !== data.well
+      ? null
+      : hydraulic.data.snapshot;
+  const baseline = initialRows(data);
+  const isOriginal = (next: Reading[]) =>
+    next.length === baseline.length &&
+    next.every((row, i) => {
+      const saved = baseline[i];
+      return (
+        row.id === saved.id &&
+        row.volume === saved.volume &&
+        row.weight === saved.weight &&
+        row.system === saved.system &&
+        row.status === saved.status &&
+        row.in_loop === saved.in_loop
+      );
+    });
   const result = evaluate(rows, data.systems, snapshot);
-  const dirty = JSON.stringify(rows) !== JSON.stringify(initialRows(data));
+  const dirty = !isOriginal(rows);
   function reset(next: MudData) {
     setData(next);
     setRows(initialRows(next));
@@ -54,8 +72,7 @@ export function useMudReadings(latest: MudData) {
     if (busy || next === rows) return;
     if (record) stack.record(rows);
     if (!conflict) mutation.reset();
-    if (JSON.stringify(next) === JSON.stringify(initialRows(data)))
-      drafts.delete(key);
+    if (isOriginal(next)) drafts.delete(key);
     else drafts.set(key, { data, rows: next });
     setRows(next);
     message("");
@@ -87,45 +104,7 @@ export function useMudReadings(latest: MudData) {
     )
       reset(latest);
   });
-  useEffect(() => {
-    if (saveRequested) {
-      requestSave(false);
-      save();
-    }
-  });
-  useEffect(() => {
-    function keys(e: KeyboardEvent) {
-      if (!(e.ctrlKey || e.metaKey) || panel) return;
-      if (e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        if (editing.current && document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-          requestSave(true);
-        } else save();
-      }
-      if (
-        e.key.toLowerCase() === "z" &&
-        !editing.current &&
-        !busy &&
-        !(e.target instanceof HTMLInputElement)
-      ) {
-        e.preventDefault();
-        undo(e.shiftKey);
-      }
-    }
-    function warn(e: BeforeUnloadEvent) {
-      if (dirty || editing.current) {
-        e.preventDefault();
-        e.returnValue = true;
-      }
-    }
-    window.addEventListener("keydown", keys);
-    window.addEventListener("beforeunload", warn);
-    return () => {
-      window.removeEventListener("keydown", keys);
-      window.removeEventListener("beforeunload", warn);
-    };
-  });
+  useGridShortcuts({ editing, busy, dirty, save, undo, blocked: !!panel });
   return {
     rows,
     data,
@@ -145,6 +124,6 @@ export function useMudReadings(latest: MudData) {
     conflict,
     busy,
     loading: hydraulic.isLoading,
-    failed: hydraulic.isError,
+    failed: hydraulic.isError || hydraulic.isPaused,
   };
 }

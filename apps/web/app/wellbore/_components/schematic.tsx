@@ -17,7 +17,11 @@ export function Schematic({
   };
   overlay?: {
     controls: ReactNode;
-    marks: { id: string; md: number; title: string }[];
+    range?: { min: number; max: number; relative: boolean; topLabel?: string };
+    diameter?: number;
+    fit?: () => void;
+
+    marks: { id: string; md: number; title: string; detail?: string }[];
     draw: (
       y: (md: number) => number,
       scale: number,
@@ -28,6 +32,7 @@ export function Schematic({
   select: (id: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [expanded, setExpanded] = useState(false);
   const [labels, setLabels] = useState(true);
   const [zoom, setZoom] = useState(1);
   const { geometry, td, bit } = data;
@@ -52,14 +57,30 @@ export function Schematic({
         : [],
     )
     .sort((a, b) => (b.od ?? b.bore) - (a.od ?? a.bore));
-  const max = Math.max(td ?? 0, bit ?? 0, ...intervals.map((i) => i.bottom));
-  const scale = 53 / Math.max(1, ...intervals.map((i) => i.od ?? i.bore));
+  const range = overlay?.range;
+  const min = range?.min ?? 0;
+  const max =
+    range?.max ??
+    Math.max(td ?? 0, bit ?? 0, ...intervals.map((i) => i.bottom));
+  const scale =
+    53 /
+    Math.max(
+      1,
+      overlay?.diameter ?? 0,
+      ...intervals.map((i) => i.od ?? i.bore),
+    );
   const height = Math.max(
     432,
     150 + (intervals.length + (overlay?.marks.length ?? 0)) * 39,
   );
-  const y = (md: number) => depthY(md, max, height);
-  const marks = intervals.map((i) => ({
+  const y = (md: number) => depthY(md - min, max - min, height);
+  const marks: {
+    id: string;
+    md: number;
+    title: string;
+    detail?: string;
+    x: number;
+  }[] = intervals.map((i) => ({
     id: i.id,
     md: i.bottom,
     title:
@@ -73,12 +94,13 @@ export function Schematic({
   if (bit !== null) marks.push({ id: "bit", md: bit, title: "Bit", x: 159 });
   if (td !== null) marks.push({ id: "td", md: td, title: "TD", x: 150 });
   if (overlay) marks.push(...overlay.marks.map((m) => ({ ...m, x: 150 })));
-  marks.sort((a, b) => a.md - b.md);
+  const visible = marks.filter((m) => m.md >= min && m.md <= max);
+  visible.sort((a, b) => a.md - b.md);
   let last = 6;
-  const annotations = marks.map((m, i) => {
+  const annotations = visible.map((m, i) => {
     last = Math.min(
       Math.max(last + 36, y(m.md)),
-      height - 23 - (marks.length - i - 1) * 36,
+      height - 23 - (visible.length - i - 1) * 36,
     );
     return { ...m, position: last };
   });
@@ -98,9 +120,13 @@ export function Schematic({
               variant="ghost"
               title={large ? "Close" : "Expand"}
               aria-label={large ? "Close" : "Expand"}
-              onClick={() =>
-                large ? dialog.current?.close() : dialog.current?.showModal()
-              }
+              onClick={() => {
+                if (large) dialog.current?.close();
+                else {
+                  setExpanded(true);
+                  dialog.current?.showModal();
+                }
+              }}
             >
               <Expand />
             </Button>
@@ -109,7 +135,10 @@ export function Schematic({
               variant="ghost"
               title="Fit view"
               aria-label="Fit view"
-              onClick={() => setZoom(1)}
+              onClick={() => {
+                setZoom(1);
+                overlay?.fit?.();
+              }}
             >
               <Scan />
             </Button>
@@ -125,7 +154,7 @@ export function Schematic({
             </Button>
           </div>
         </header>
-        {intervals.length ? (
+        {intervals.length || range || (overlay && max > 0) ? (
           <div
             className={cn(
               "relative overflow-auto",
@@ -163,18 +192,32 @@ export function Schematic({
                 zoom === 1 ? "w-full" : "w-[150%]",
               )}
               viewBox={`0 0 340 ${height}`}
-              aria-label="Measured depth schematic"
+              aria-label={
+                range?.relative
+                  ? "Assembly relative length"
+                  : "Measured depth schematic"
+              }
             >
-              <title>Actual well intervals</title>
+              <title>
+                {range?.relative ? "Relative length" : "Actual well intervals"}
+              </title>
               <path
                 d={`M60 36V${height - 40} M60 36H213`}
                 stroke="currentColor"
                 opacity=".55"
               />
               <text x="65" y="24">
-                Surface
+                {range?.topLabel ??
+                  (range?.relative
+                    ? "Relative length"
+                    : min !== 0
+                      ? "BHA top"
+                      : "Surface")}
               </text>
-              {Array.from({ length: 6 }, (_, i) => (max * i) / 5).map((md) => (
+              {Array.from(
+                { length: 6 },
+                (_, i) => min + ((max - min) * i) / 5,
+              ).map((md) => (
                 <g key={md}>
                   <path d={`M54 ${y(md)}h6`} stroke="currentColor" />
                   {labels && (
@@ -187,8 +230,9 @@ export function Schematic({
               {intervals.map((i) => {
                 const radius = i.bore * scale;
                 const outside = (i.od ?? i.bore) * scale;
-                const top = y(i.top),
-                  bottom = y(i.bottom);
+                if (i.top >= max || i.bottom <= min) return null;
+                const top = y(Math.max(min, i.top)),
+                  bottom = y(Math.min(max, i.bottom));
                 const open = i.type === "open_hole";
                 const selected = i.id === active;
                 const color = selected
@@ -246,7 +290,9 @@ export function Schematic({
                           strokeDasharray={open ? "5 3" : undefined}
                           strokeWidth={selected ? 2.6 : 1.5}
                         />
-                        {!open && <path d={`M${outside} ${bottom}h8l-8 -9Z`} />}
+                        {!open && i.bottom <= max && (
+                          <path d={`M${outside} ${bottom}h8l-8 -9Z`} />
+                        )}
                       </g>
                     ))}
                   </g>
@@ -259,21 +305,21 @@ export function Schematic({
                 pointerEvents="none"
               />
               {overlay?.draw(y, scale, choose)}
-              {bit !== null && (
+              {bit !== null && bit >= min && bit <= max && (
                 <path
                   d={`M141 ${y(bit) - 8}h18l-3 8h-12Z`}
                   pointerEvents="none"
                   fill="var(--success)"
                 />
               )}
-              {td !== null && (
+              {td !== null && td >= min && td <= max && (
                 <path
                   d={`M128 ${y(td)}h44`}
                   stroke="currentColor"
                   strokeWidth="2"
                 />
               )}
-              {labels &&
+              {(labels || !!overlay?.diameter) &&
                 annotations.map((m) => (
                   <g
                     key={m.id}
@@ -293,11 +339,15 @@ export function Schematic({
                       fill="none"
                     />
                     <text x="245" y={m.position - 2} fontWeight="600">
-                      {m.title}
+                      {overlay?.diameter && m.title.length > 15
+                        ? `${m.title.slice(0, 14)}…`
+                        : m.title}
                     </text>
-                    <text x="245" y={m.position + 12}>
-                      {fmt(m.md)} ft
-                    </text>
+                    {labels && (
+                      <text x="245" y={m.position + 12}>
+                        {m.detail ?? `${fmt(m.md)} ft`}
+                      </text>
+                    )}
                   </g>
                 ))}
             </svg>
@@ -313,7 +363,7 @@ export function Schematic({
           </p>
         )}
         <footer className={cardFooter}>
-          MD in feet{" "}
+          {range?.relative ? "Relative feet" : "MD in feet"}{" "}
           <button type="button" onClick={() => setZoom(zoom === 1 ? 1.5 : 1)}>
             {zoom === 1 ? "Zoom +" : "Zoom −"}
           </button>
@@ -332,8 +382,10 @@ export function Schematic({
       <dialog
         className="m-auto w-[min(94vw,680px)] rounded-xl backdrop:bg-black/40"
         ref={dialog}
+        aria-label="Expanded well schematic"
+        onClose={() => setExpanded(false)}
       >
-        {panel(true)}
+        {expanded && panel(true)}
       </dialog>
     </aside>
   );
