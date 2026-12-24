@@ -1,5 +1,6 @@
 import {
   calculateWellbore,
+  deepestCasingShoe,
   type Section as Geometry,
   type HydraulicsSnapshot,
   toWellboreInputs,
@@ -46,7 +47,6 @@ export function comparison(actual: number | null, plan: number | null) {
 export function preview(rows: Section[], snapshot?: HydraulicsSnapshot | null) {
   const errors = new Map<string, string>();
   const geometry: Geometry[] = [];
-  const priorities = new Map(snapshot?.sections.map((s) => [s.id, s.priority]));
   for (const row of rows) {
     const result = parse(row);
     if (!result.success) {
@@ -57,7 +57,6 @@ export function preview(rows: Section[], snapshot?: HydraulicsSnapshot | null) {
     const r = result.data;
     geometry.push({
       id: row.id,
-      priority: priorities.get(row.id),
       section_type: r.section_type,
       top_md: r.top_md,
       bottom_md: r.bottom_md ?? null,
@@ -70,44 +69,21 @@ export function preview(rows: Section[], snapshot?: HydraulicsSnapshot | null) {
   const td = snapshot?.operating.total_depth ?? null;
   const bit = snapshot?.operating.bit_depth ?? null;
   const surface = snapshot?.operating.surface_return_md ?? 0;
-  // Deepest installed casing/liner endpoint within the operating interval that
-  // wins the engine's cased priority just above its shoe. Never use row order.
-  const casing = geometry.filter(
-    (r) =>
-      r.section_type !== "open_hole" &&
-      r.bottom_md !== null &&
-      r.bore_diameter !== null,
-  );
-  const shoes = casing.flatMap((r) => {
-    const md = r.bottom_md;
-    if (md === null || md <= surface || (td !== null && md > td)) return [];
-    const active = casing.filter(
-      (s) =>
-        s.top_md !== null &&
-        s.top_md < md &&
-        s.bottom_md !== null &&
-        s.bottom_md >= md,
-    );
-    return active.some(
-      (s) =>
-        (s.priority ?? 0) > (r.priority ?? 0) ||
-        ((s.priority ?? 0) === (r.priority ?? 0) &&
-          s.bore_diameter !== r.bore_diameter),
-    )
-      ? []
-      : [md];
-  });
-  const shoe = shoes.length ? Math.max(...shoes) : null;
+  let shoe: number | null = null;
   let volume: number | null = null;
   let warning = "";
-  if (!errors.size && geometry.length && td !== null) {
+  if (!errors.size && geometry.length) {
     try {
-      volume = calculateWellbore({
-        sections: toWellboreInputs(geometry),
-        totalDepth: td,
-        bitDepth: bit ?? td,
-        surfaceReturnMD: surface,
-      }).holeVolumeToTotalDepthBbl;
+      const casing = geometry.filter((s) => s.section_type !== "open_hole");
+      shoe = deepestCasingShoe(toWellboreInputs(casing), surface, td);
+      if (td !== null) {
+        volume = calculateWellbore({
+          sections: toWellboreInputs(geometry),
+          totalDepth: td,
+          bitDepth: bit ?? td,
+          surfaceReturnMD: surface,
+        }).holeVolumeToTotalDepthBbl;
+      }
     } catch (e) {
       warning = e instanceof Error ? e.message : "Check geometry.";
     }

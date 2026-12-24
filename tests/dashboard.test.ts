@@ -143,9 +143,13 @@ test("readiness separates pump configuration, routing, speed and stopped flow", 
 });
 test("geometry coverage, assembly and pipe completeness are evaluated independently", () => {
   const [c, o] = snapshot.sections;
+  const inner = { ...c, id: "inner", bore_diameter: 9 };
+  expect(
+    reportReadiness(data({ ...snapshot, sections: [c, inner, o] }))[0].status,
+  ).toBe("Ready");
   for (const sections of [
     [c],
-    [c, { ...c, bore_diameter: 9 }, o],
+    [c, { ...inner, outer_diameter: 10.5 }, o],
     [c, { ...o, bore_diameter: null }],
   ]) {
     expect(reportReadiness(data({ ...snapshot, sections }))[0].status).not.toBe(

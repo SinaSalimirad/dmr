@@ -58,5 +58,6 @@ export { toBarrelsPerMinute } from "./units";
 export {
   type BoreInterval,
   calculateWellbore,
+  deepestCasingShoe,
   type WellboreResult,
 } from "./wellbore";

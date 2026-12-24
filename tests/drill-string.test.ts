@@ -10,11 +10,14 @@ import type {
   HydraulicsSnapshot,
   OperatingDraft,
 } from "../packages/calculations/src";
-import { hydraulicRequest } from "../packages/validations/src/hydraulics.validation";
+import {
+  hydraulicInputs,
+  hydraulicRequest,
+} from "../packages/validations/src/hydraulics.validation";
 
 const section = {
   id: "z",
-  section_type: "surface_casing",
+  section_type: "surface_casing" as const,
   top_md: 0,
   bottom_md: 1000,
   bore_diameter: 10,
@@ -134,23 +137,39 @@ test("clipping matches the remaining components by physical order even with equa
     "Drill collar · Lower",
   );
 });
-test("priority payload follows saved section order, independent of IDs, and excludes outputs", () => {
-  const snapshot = {
-    ...day,
-    sections: [section, { ...section, id: "a", bore_diameter: 8 }],
+test("legacy snapshots use the inner bore and operating edits only send operating inputs", () => {
+  const { revision, ...inputs } = day;
+  const stored = {
+    ...inputs,
+    sections: [
+      { ...section, priority: 2 },
+      {
+        ...section,
+        id: "a",
+        section_type: "intermediate_casing",
+        bore_diameter: 8,
+        priority: 1,
+      },
+    ],
   };
-  const initial = initialDraft(snapshot);
-  const first = preview({ ...initial, priorities: ["2", "1"] }, snapshot, []);
-  expect(first.change).toEqual({
+  const snapshot = { ...hydraulicInputs.parse(stored), revision };
+  expect(snapshot.sections[0]).toEqual(section);
+  expect(stored.sections[0].priority).toBe(2);
+  expect(changed(initialDraft(snapshot), snapshot)).toBe(false);
+  const result = edit({ bit_depth: 850 }, snapshot);
+  expect(result.report?.annularIntervals[0].boreDiameter).toBe(8);
+  expect(result.change).toEqual({
     area: "operating",
-    value: day.operating,
-    priorities: [2, 1],
+    value: { ...day.operating, bit_depth: 850 },
   });
-  expect(first.report?.annularIntervals[0].boreDiameter).toBe(10);
-  const bad = preview({ ...initial, priorities: ["", "1.5"] }, snapshot, []);
-  expect(bad.change).toBeNull();
-  expect(bad.string).toEqual(first.string);
-  expect(bad.report).toBeNull();
+  const request = { revision, date: "2026-07-28", change: result.change };
+  expect(hydraulicRequest.safeParse(request).success).toBe(true);
+  expect(
+    hydraulicRequest.safeParse({
+      ...request,
+      change: { ...result.change, priorities: [2, 1] },
+    }).success,
+  ).toBe(false);
 });
 test("sync requires confirmation and clean inputs and targets only the dated snapshot", () => {
   expect(syncChange(true, true)).toBeNull();

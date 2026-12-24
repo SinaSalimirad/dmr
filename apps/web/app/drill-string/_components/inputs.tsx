@@ -1,16 +1,5 @@
 import { Tooltip } from "@base-ui/react/tooltip";
-import { ChevronDown, Info } from "lucide-react";
-import { label } from "@/components/common/data-grid/grid";
-import { moveVertically } from "@/components/common/data-grid/move-vertically";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { fmt, md } from "../../hydraulics/_lib/model";
+import { Info } from "lucide-react";
 import { card, header, title } from "../../mud-pits/_components/styles";
 import type { OperatingEditor } from "../_hooks/use-operating-editor";
 
@@ -124,80 +113,5 @@ export function Inputs({ editor: e }: { editor: OperatingEditor }) {
         </fieldset>
       </Tooltip.Provider>
     </article>
-  );
-}
-
-export function Priorities({ editor: e }: { editor: OperatingEditor }) {
-  const { sections } = e.day.snapshot;
-  if (!sections.length) return null;
-  return (
-    <details className={`${card} group`}>
-      <summary className={`${header} cursor-pointer list-none`}>
-        <span className={title}>Geometry priorities</span>
-        <span className="flex items-center gap-2 text-xs text-subtle">
-          {e.result.priorities.includes(null)
-            ? "Check priorities"
-            : `${sections.length} sections`}
-          <ChevronDown size={16} className="group-open:rotate-180" />
-        </span>
-      </summary>
-      <p className="px-5 pb-3 text-xs text-subtle">
-        Higher priority wins where sections of the same bore kind overlap. The
-        default priority is 0.
-      </p>
-      <Table onKeyDown={moveVertically} className="text-[13px]">
-        <TableHeader className="bg-workspace">
-          <TableRow>
-            {["Section", "MD range (ft)", "Bore (in)", "Priority"].map((h) => (
-              <TableHead key={h} className="px-5 text-xs">
-                {h}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {sections.map((s, i) => (
-            <TableRow key={s.id} className="[&>td]:px-5">
-              <TableCell>{label(s.section_type)}</TableCell>
-              <TableCell>
-                {md(s.top_md)}–{md(s.bottom_md)}
-              </TableCell>
-              <TableCell>{fmt(s.bore_diameter, 4, 0)}</TableCell>
-              <TableCell>
-                <input
-                  aria-label={`Priority for ${label(s.section_type)} ${i + 1}`}
-                  disabled={e.busy}
-                  aria-invalid={e.result.priorities[i] === null}
-                  aria-describedby={
-                    e.result.priorities[i] === null
-                      ? `priority-error-${s.id}`
-                      : undefined
-                  }
-                  className="h-9 w-24 rounded-md border border-border px-2 outline-primary aria-invalid:border-destructive"
-                  value={e.draft.priorities[i]}
-                  onChange={(event) =>
-                    e.edit({
-                      ...e.draft,
-                      priorities: e.draft.priorities.map((v, j) =>
-                        j === i ? event.target.value : v,
-                      ),
-                    })
-                  }
-                />
-                {e.result.priorities[i] === null && (
-                  <p
-                    role="alert"
-                    id={`priority-error-${s.id}`}
-                    className="text-xs text-destructive"
-                  >
-                    Use a whole number.
-                  </p>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </details>
   );
 }

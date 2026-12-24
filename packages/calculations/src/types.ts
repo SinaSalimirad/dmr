@@ -20,8 +20,8 @@ export interface WellboreSectionInput {
   kind: "cased" | "open_hole";
   depthUnit?: LengthUnit;
   diameterUnit?: DiameterUnit;
-  /** Highest priority wins among competing intervals of the same kind. */
-  priority?: number;
+  /** Actual casing or liner OD, used only to validate nesting. */
+  outerDiameter?: number | null;
 }
 
 export interface DepthInput {

@@ -5,7 +5,6 @@ import {
 export { geometryModes, toolTypes };
 export type Section = {
   id: string;
-  priority?: number;
   section_type: string;
   top_md: number | null;
   bottom_md: number | null;

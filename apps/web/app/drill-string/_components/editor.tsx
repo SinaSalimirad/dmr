@@ -14,7 +14,7 @@ import {
   type ReportDay,
   useOperatingEditor,
 } from "../_hooks/use-operating-editor";
-import { Inputs, Priorities } from "./inputs";
+import { Inputs } from "./inputs";
 import { Intervals } from "./intervals";
 import { Composition, Details, Summary } from "./outputs";
 import { StringSchematic } from "./schematic";
@@ -82,9 +82,8 @@ export function Editor({
           <DialogTitle>Sync wellbore geometry?</DialogTitle>
           <DialogDescription>
             Replace the saved geometry for this report date with the current
-            Wellbore configuration. Existing section priorities may be reset.
-            Confirm that measured depths are in feet and bore diameters in
-            inches.
+            Wellbore configuration. Confirm that measured depths are in feet and
+            bore diameters in inches.
           </DialogDescription>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmSync(false)}>
@@ -135,7 +134,6 @@ export function Editor({
             }}
           />
           <Composition data={e.result} />
-          <Priorities editor={e} />
         </div>
         <StringSchematic
           focus={focus}

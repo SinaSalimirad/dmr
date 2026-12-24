@@ -144,19 +144,70 @@ describe("geometry and displacement", () => {
       calculateWellbore({ ...fixture, sections: fixture.sections.slice(1) }),
     ).toThrow(CalculationError);
   });
-  test("ambiguous casing requires a priority", () => {
-    const nested = { ...fixture.sections[0], boreDiameter: 9 };
-    expect(() =>
+  test("nested casing uses the smallest ID regardless of order and merges across the outer shoe", () => {
+    const [outer, hole] = fixture.sections;
+    const inner = { ...outer, boreDiameter: 9, outerDiameter: 10 };
+    const sections = [
+      { ...outer, bottomMD: 300 },
+      inner,
+      { ...hole, topMD: 0 },
+    ];
+    const result = calculateWellbore({ ...fixture, sections });
+    expect(
+      result.intervals.map((i) => [i.topMD, i.bottomMD, i.boreDiameter]),
+    ).toEqual([
+      [0, 600, 9],
+      [600, 1000, 8],
+    ]);
+    close(result.holeVolumeToBitDepthBbl, 67800 / 1029.4);
+    expect(
+      calculateWellbore({ ...fixture, sections: sections.toReversed() }),
+    ).toEqual(result);
+  });
+  test("liner changes the effective bore at its actual top", () => {
+    const [casing, hole] = fixture.sections;
+    const result = calculateWellbore({
+      bitDepth: 10000,
+      totalDepth: 10000,
+      sections: [
+        { ...casing, bottomMD: 5000, boreDiameter: 8.625 },
+        { ...casing, topMD: 4500, bottomMD: 8000, boreDiameter: 6.276 },
+        { ...hole, topMD: 8000, bottomMD: 10000, boreDiameter: 6.125 },
+      ],
+    });
+    expect(
+      result.intervals.map((i) => [i.topMD, i.bottomMD, i.boreDiameter]),
+    ).toEqual([
+      [0, 4500, 8.625],
+      [4500, 8000, 6.276],
+      [8000, 10000, 6.125],
+    ]);
+  });
+  test("equal casing IDs without OD resolve to the shared diameter", () => {
+    const [casing] = fixture.sections;
+    expect(
       calculateWellbore({
         ...fixture,
-        sections: [...fixture.sections, nested],
+        sections: [...fixture.sections, { ...casing, outerDiameter: null }],
       }),
-    ).toThrow(CalculationError);
-    const w = calculateWellbore({
-      ...fixture,
-      sections: [...fixture.sections, { ...nested, priority: 1 }],
-    });
-    close(w.holeVolumeToBitDepthBbl, 67800 / 1029.4);
+    ).toEqual(calculateWellbore(fixture));
+  });
+  test("overlap cannot hide missing IDs, casing interference or conflicting open holes", () => {
+    const [casing, hole] = fixture.sections;
+    const add = (section: typeof casing) =>
+      calculateWellbore({
+        ...fixture,
+        sections: [...fixture.sections, section],
+      });
+    expect(() => add({ ...casing, boreDiameter: null })).toThrow(
+      CalculationError,
+    );
+    expect(() =>
+      add({ ...casing, boreDiameter: 9, outerDiameter: 10.01 }),
+    ).toThrow(/exceeds the enclosing ID/);
+    expect(() => add({ ...hole, boreDiameter: 9 })).toThrow(
+      /conflicting open-hole diameters/,
+    );
   });
   test("detailed equivalent to simple with identical diameters", () => {
     const ds = calculateDrillString({

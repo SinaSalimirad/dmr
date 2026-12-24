@@ -66,15 +66,9 @@ export function workspace(
             };
             break;
           case "operating":
-            if (c.priorities.length !== current.sections.length)
-              throw new InvalidInputs("Check section priorities.");
             inputs = {
               ...current,
               operating: valid(validateOperating(c.value)),
-              sections: current.sections.map((s, i) => ({
-                ...s,
-                priority: c.priorities[i],
-              })),
             };
         }
       }

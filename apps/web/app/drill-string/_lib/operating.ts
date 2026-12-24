@@ -3,36 +3,25 @@ import { identify } from "@/lib/string-intervals";
 export type { Interval } from "@/lib/string-intervals";
 
 import {
-  CalculationError,
-  calculateDrillString,
   calculateReport,
   type HydraulicsSnapshot,
   type OperatingDraft,
   type PitReading,
-  toCirculationInput,
   validateOperating,
 } from "@dmr/calculations";
 
-export function initialDraft(snapshot: HydraulicsSnapshot) {
-  return {
-    inputs: snapshot.operating as OperatingDraft,
-    priorities: snapshot.sections.map((s) => String(s.priority ?? 0)),
-  };
+export type Draft = { inputs: OperatingDraft };
+
+export function initialDraft(snapshot: HydraulicsSnapshot): Draft {
+  return { inputs: snapshot.operating };
 }
-export type Draft = ReturnType<typeof initialDraft>;
-export function priority(raw: string) {
-  const n = Number(raw);
-  return /^[-+]?\d+$/.test(raw.trim()) && Number.isSafeInteger(n) ? n : null;
-}
+
 export function changed(draft: Draft, snapshot: HydraulicsSnapshot) {
   const { value } = validateOperating(draft.inputs);
   return (
     !value ||
     (Object.keys(value) as (keyof OperatingDraft)[]).some(
       (k) => value[k] !== snapshot.operating[k],
-    ) ||
-    draft.priorities.some(
-      (v, i) => priority(v) !== (snapshot.sections[i].priority ?? 0),
     )
   );
 }
@@ -53,41 +42,12 @@ export function preview(
   pits: readonly PitReading[],
 ) {
   const { errors, value } = validateOperating(draft.inputs);
-  const priorities = draft.priorities.map(priority);
-  const validPriorities = priorities.every((n) => n !== null);
   const operating = value ?? previewInputs(draft.inputs, errors);
-  const change =
-    value && validPriorities
-      ? { area: "operating" as const, value, priorities }
-      : null;
-  const report =
-    operating && validPriorities
-      ? calculateReport(
-          {
-            ...snapshot,
-            operating,
-            sections: snapshot.sections.map((s, i) => ({
-              ...s,
-              priority: priorities[i],
-            })),
-          },
-          pits,
-        )
-      : null;
-  // Section priorities affect the annulus, not the string.
-  let string = report?.drillString ?? null;
-  if (operating && !validPriorities) {
-    try {
-      const input = toCirculationInput({
-        ...snapshot,
-        operating,
-        sections: [],
-      });
-      string = calculateDrillString({ ...input, totalDepth: input.bitDepth });
-    } catch (error) {
-      if (!(error instanceof CalculationError)) throw error;
-    }
-  }
+  const change = value ? { area: "operating" as const, value } : null;
+  const report = operating
+    ? calculateReport({ ...snapshot, operating }, pits)
+    : null;
+  const string = report?.drillString ?? null;
   const rows = identify(string?.intervals ?? [], snapshot.bha);
   const pipe = rows.find((r) => r.kind === "drill_pipe")?.length ?? 0;
   const bha = rows
@@ -98,7 +58,6 @@ export function preview(
   const below = bit !== null && td !== null ? td - bit : null;
   return {
     errors,
-    priorities,
     change,
     operating,
     report,

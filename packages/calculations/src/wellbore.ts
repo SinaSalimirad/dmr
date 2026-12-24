@@ -2,7 +2,6 @@ import { ENGINEERING_CONSTANTS } from "@dmr/constants";
 import {
   CalculationError,
   checked,
-  finite,
   nonNegative,
   positive,
   sum,
@@ -87,30 +86,94 @@ function normalizeSection(
       "Bottom MD must be greater than top MD.",
     );
   }
-  const diameterField = `${field}.boreDiameter`;
+  function diameter(value: number, name: string) {
+    const path = `${field}.${name}`;
+    return positive(
+      toInches(positive(value, path), input.diameterUnit, path),
+      path,
+    );
+  }
   const boreDiameter =
     input.boreDiameter === null
       ? null
-      : positive(
-          toInches(
-            positive(input.boreDiameter, diameterField),
-            input.diameterUnit,
-            diameterField,
-          ),
-          diameterField,
-        );
+      : diameter(input.boreDiameter, "boreDiameter");
+  const outerDiameter =
+    input.kind === "cased" && input.outerDiameter != null
+      ? diameter(input.outerDiameter, "outerDiameter")
+      : null;
+  if (
+    outerDiameter !== null &&
+    boreDiameter !== null &&
+    boreDiameter >= outerDiameter
+  ) {
+    throw new CalculationError(
+      "out_of_range",
+      `${field}.boreDiameter`,
+      "Casing ID must be smaller than its OD.",
+    );
+  }
   return {
     topMD,
     bottomMD,
     boreDiameter,
-    diameterField,
+    outerDiameter,
+    diameterField: `${field}.boreDiameter`,
     kind: input.kind,
-    priority: finite(input.priority ?? 0, `${field}.priority`),
   };
 }
 
+type Section = ReturnType<typeof normalizeSection>;
+
+function resolveCasing(casing: Section[]) {
+  const strings = casing.map((s) => ({
+    id: positive(s.boreDiameter, s.diameterField),
+    od: s.outerDiameter,
+    section: s,
+  }));
+  // With equal IDs, a missing OD cannot prove interference with the other string.
+  strings.sort((a, b) => a.id - b.id || (a.od ?? 0) - (b.od ?? 0));
+  for (let i = 1; i < strings.length; i++) {
+    const inner = strings[i - 1];
+    const outer = strings[i];
+    if (inner.od !== null && inner.od > outer.id) {
+      const top = Math.max(inner.section.topMD, outer.section.topMD);
+      const bottom = Math.min(inner.section.bottomMD, outer.section.bottomMD);
+      throw new CalculationError(
+        "out_of_range",
+        "sections",
+        `Casing OD ${inner.od} in exceeds the enclosing ID ${outer.id} in at ${top}–${bottom} ft MD.`,
+      );
+    }
+  }
+  return strings[0].id;
+}
+
+// A shoe can be known before TD or the open-hole geometry is available.
+export function deepestCasingShoe(
+  inputs: readonly WellboreSectionInput[],
+  surfaceReturnMD: number,
+  totalDepth: number | null,
+): number | null {
+  const casing = inputs
+    .filter((s) => s.kind === "cased")
+    .map((s, i) => normalizeSection(s, i, "ft"));
+  let shoe: number | null = null;
+  for (const section of casing) {
+    const md = section.bottomMD;
+    if (md <= surfaceReturnMD || (totalDepth !== null && md > totalDepth))
+      continue;
+    const above = casing.filter((s) => s.topMD < md && s.bottomMD >= md);
+    if (
+      resolveCasing(above) === section.boreDiameter &&
+      (shoe === null || md > shoe)
+    )
+      shoe = md;
+  }
+  return shoe;
+}
+
 function resolveBoreDiameter(
-  sections: ReturnType<typeof normalizeSection>[],
+  sections: Section[],
   topMD: number,
   bottomMD: number,
 ): number {
@@ -125,20 +188,16 @@ function resolveBoreDiameter(
     );
   }
   const cased = active.filter((section) => section.kind === "cased");
-  const candidates = cased.length > 0 ? cased : active;
-  const priority = candidates.reduce(
-    (max, section) => Math.max(max, section.priority),
-    Number.NEGATIVE_INFINITY,
+  if (cased.length) return resolveCasing(cased);
+  const diameters = active.map((section) =>
+    positive(section.boreDiameter, section.diameterField),
   );
-  const diameters = candidates
-    .filter((section) => section.priority === priority)
-    .map((section) => positive(section.boreDiameter, section.diameterField));
   const [boreDiameter] = diameters;
   if (diameters.some((diameter) => diameter !== boreDiameter)) {
     throw new CalculationError(
       "ambiguous_geometry",
       "sections",
-      `Set the effective bore's priority for ${topMD}–${bottomMD} ft MD.`,
+      `Check conflicting open-hole diameters at ${topMD}–${bottomMD} ft MD.`,
     );
   }
   return boreDiameter;

@@ -71,6 +71,20 @@ test("volume and shoe are independent of display order", () => {
   }
   expect(preview(rows).volume).toBeNull();
 });
+test("preview preserves outer casing but excludes its covered shoe and volume", () => {
+  const inner = {
+    ...casing,
+    id: "inner",
+    bottom_md: 1200,
+    bore_diameter: 8,
+    outer_diameter: 9,
+  };
+  const result = preview([casing, inner, hole], snapshot);
+  expect(result.geometry.map((s) => s.id)).toEqual(["a", "inner", "b"]);
+  expect(result.shoe).toBeNull();
+  expect(result.volume).toBeCloseTo(64000 / 1029.4, 8);
+  expect(preview([casing, inner, hole]).shoe).toBe(1200);
+});
 test("keyboard wraps and reverses", () => {
   expect(destination("Tab", false, 0, 9, 10)).toEqual([1, 0]);
   expect(destination("Tab", true, 1, 0, 10)).toEqual([0, 9]);

@@ -4,7 +4,6 @@ import type { WellboreSectionInput } from "./types";
 
 export function toWellboreInputs(
   rows: readonly Section[],
-  priorities: ReadonlyMap<string, number> = new Map(),
 ): WellboreSectionInput[] {
   const sections: WellboreSectionInput[] = [];
   for (const row of rows) {
@@ -40,7 +39,7 @@ export function toWellboreInputs(
       kind: row.section_type === "open_hole" ? "open_hole" : "cased",
       depthUnit: "ft",
       diameterUnit: "in",
-      priority: priorities.get(row.id) ?? row.priority,
+      outerDiameter: row.section_type === "open_hole" ? null : outer_diameter,
     });
   }
   return sections;

@@ -36,7 +36,6 @@ export function toPumpInputs(rows: readonly PumpRow[]): TriplexPumpInput[] {
 
 export function toCirculationInput(
   snapshot: HydraulicsSnapshot,
-  priorities?: ReadonlyMap<string, number>,
 ): CirculationInput {
   const { operating } = snapshot;
   return {
@@ -44,7 +43,7 @@ export function toCirculationInput(
     totalDepth: operating.total_depth,
     surfaceReturnMD: operating.surface_return_md,
     depthUnit: "ft",
-    sections: toWellboreInputs(snapshot.sections, priorities),
+    sections: toWellboreInputs(snapshot.sections),
     bha: toBhaInputs(snapshot.bha),
     drillPipe:
       operating.drill_pipe_od === null

@@ -59,17 +59,20 @@ const operating = z.strictObject({
   spp: nullable,
 });
 const sections = orderedRows(
-  z.strictObject({
-    id,
-    section_type: z.enum(WELLBORE_SECTION_TYPE),
-    top_md: nullable,
-    bottom_md: nullable,
-    bore_diameter: nullable,
-    outer_diameter: nullable,
-    linear_weight: nullable,
-    grade: z.string().nullable(),
-    priority: z.int().optional(),
-  }),
+  z
+    .strictObject({
+      id,
+      section_type: z.enum(WELLBORE_SECTION_TYPE),
+      top_md: nullable,
+      bottom_md: nullable,
+      bore_diameter: nullable,
+      outer_diameter: nullable,
+      linear_weight: nullable,
+      grade: z.string().nullable(),
+      // Discard the legacy field when reading stored daily snapshots.
+      priority: z.int().optional(),
+    })
+    .transform(({ priority: _, ...section }) => section),
 );
 export const hydraulicInputs = z.strictObject({
   sections,
@@ -91,7 +94,6 @@ export const hydraulicRequest = z.strictObject({
     z.strictObject({
       area: z.literal("operating"),
       value: operating,
-      priorities: z.array(z.int()),
     }),
   ]),
 });
