@@ -5,3 +5,5 @@ export const wellSchema = z.strictObject({
 });
 
 export type WellInput = z.infer<typeof wellSchema>;
+
+export const wellParams = z.object({ wellId: z.uuid() });

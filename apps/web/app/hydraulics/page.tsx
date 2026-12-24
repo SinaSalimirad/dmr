@@ -49,7 +49,7 @@ export default function Page() {
           <LoadingWorkspace />
         ) : day.report && day.snapshot ? (
           <ResultsView
-            key={day.date + day.well}
+            key={day.date + day.wellId}
             report={day.report}
             snapshot={day.snapshot}
           />

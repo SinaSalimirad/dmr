@@ -12,11 +12,6 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   agentRules: false,
 
-  experimental: {
-    agentUpgrade: false,
-    agentFeedback: false,
-  },
-
   turbopack: {
     rules: {
       "*.css": {

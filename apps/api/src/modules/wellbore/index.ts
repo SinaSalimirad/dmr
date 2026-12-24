@@ -4,8 +4,10 @@ import {
   deleteSectionsSchema,
   wellboreSchema,
   wellboreValidationError,
+  wellParams,
 } from "@dmr/validations";
 import { Elysia } from "elysia";
+import { MissingWell } from "../well/repository";
 import {
   changeSections,
   createSections,
@@ -13,7 +15,8 @@ import {
   SectionConflict,
 } from "./service";
 
-export const wellbore = new Elysia()
+export const wellbore = new Elysia({ prefix: "/wells/:wellId" })
+  .guard({ params: wellParams })
   .onError(({ code, error, status }) => {
     if (code === "VALIDATION")
       return status(422, {
@@ -22,6 +25,8 @@ export const wellbore = new Elysia()
       });
     if (code === "PARSE")
       return status(400, { message: "Invalid request body." });
+    if (error instanceof MissingWell)
+      return status(404, { message: error.message });
     if (error instanceof SectionConflict)
       return status(409, { message: "Section changed or no longer exists." });
     if (code !== "UNKNOWN") return;
@@ -40,23 +45,28 @@ export const wellbore = new Elysia()
     );
     return status(503, { message: "Well data unavailable." });
   })
-  .get("/wellbore", async ({ status }) => {
-    const sections = await listSections();
+  .get("/wellbore", async ({ params, status }) => {
+    const sections = await listSections(params.wellId);
     return sections ?? status(404, { message: "Well not found." });
   })
   .post(
     "/wellbore",
-    async ({ body, status }) => {
-      return status(201, await createSections(body.sections));
+    async ({ params, body, status }) => {
+      return status(201, await createSections(params.wellId, body.sections));
     },
     { body: createSectionsSchema },
   )
-  .patch("/wellbore", ({ body }) => changeSections(body), {
-    body: changeSectionsSchema,
-  })
+  .patch(
+    "/wellbore",
+    async ({ params, body }) => changeSections(params.wellId, body),
+    {
+      body: changeSectionsSchema,
+    },
+  )
   .delete(
     "/wellbore",
-    ({ body }) => changeSections({ sections: [], deleted: body.deleted }),
+    async ({ params, body }) =>
+      changeSections(params.wellId, { sections: [], deleted: body.deleted }),
     { body: deleteSectionsSchema },
   )
   .post("/wellbore/validate", () => ({ valid: true as const }), {

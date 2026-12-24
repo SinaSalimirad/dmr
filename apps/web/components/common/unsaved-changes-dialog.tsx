@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { useReportDateState } from "@/hooks/use-report-date";
 import { reportDate } from "@/lib/report-date";
 export function UnsavedChangesDialog() {
-  const { pending, date, resolve, saving, busy } = useReportDateState();
+  const { switchingWell, pending, date, resolve, saving, busy } =
+    useReportDateState();
   const locked = saving || busy;
   return (
     <AlertDialog
@@ -30,7 +31,8 @@ export function UnsavedChangesDialog() {
         </AlertDialogTitle>
         <AlertDialogDescription className="text-sm leading-6 text-foreground/75">
           You have unsaved changes for {date && reportDate(date)}. Save or
-          discard them before switching to {pending && reportDate(pending)}.
+          discard them before switching to{" "}
+          {switchingWell ? "another well" : pending && reportDate(pending)}.
         </AlertDialogDescription>
         <div className="flex flex-wrap justify-end gap-2">
           <Button

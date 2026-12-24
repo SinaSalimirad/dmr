@@ -24,7 +24,7 @@ export function hasConflict(
 }
 
 export function usePumpEditor(latest: PumpDay) {
-  const key = JSON.stringify([latest.well, latest.date]);
+  const key = JSON.stringify([latest.wellId, latest.date]);
   const [day, setDay] = useState(() => drafts.get(key)?.day ?? latest);
   const [rows, setRows] = useState<PumpDraft[]>(
     () => drafts.get(key)?.rows ?? day.snapshot.pumps,

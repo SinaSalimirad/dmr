@@ -1,14 +1,17 @@
 import type { MudChange } from "@dmr/validations/mud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useActiveWell } from "@/providers/active-well";
 
 import { isConflict } from "../_lib/readings";
 export class RevisionConflict extends Error {}
-async function load(date: string) {
-  const { data, error } = await api.mud.get({ query: { date } });
+async function load(wellId: string, date: string) {
+  const { data, error } = await api
+    .wells({ wellId })
+    .mud.get({ query: { date } });
   if (error)
     throw new Error(
-      "Unable to load mud data. Check the API, database and seed well.",
+      "Unable to load mud data. Check the API, database and selected well.",
     );
   return data;
 }
@@ -16,10 +19,11 @@ async function load(date: string) {
 export type MudData = Awaited<ReturnType<typeof load>>;
 
 export function useMudPits(date: string) {
+  const { wellId } = useActiveWell();
   return useQuery({
-    queryKey: ["mud", date],
-    queryFn: () => load(date),
-    enabled: !!date,
+    queryKey: ["mud", wellId, date],
+    queryFn: () => load(wellId, date),
+    enabled: !!wellId && !!date,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
@@ -33,7 +37,7 @@ export function useSaveMudPits(
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (change: MudChange) => {
-      const result = await api.mud.patch({
+      const result = await api.wells({ wellId: data.wellId }).mud.patch({
         change,
         date: data.date,
         revision: data.revision,
@@ -53,16 +57,18 @@ export function useSaveMudPits(
       return result.data;
     },
     onSuccess: async (next, change) => {
-      await client.cancelQueries({ queryKey: ["mud", data.date] });
-      client.setQueryData(["mud", data.date], next);
+      await client.cancelQueries({ queryKey: ["mud", data.wellId, data.date] });
+      client.setQueryData(["mud", data.wellId, data.date], next);
       onSaved(next);
       // Daily readings affect one report. Tank and system definitions are well-wide.
       if (change.action === "daily") {
-        await client.invalidateQueries({ queryKey: ["hydraulics", data.date] });
+        await client.invalidateQueries({
+          queryKey: ["hydraulics", data.wellId, data.date],
+        });
       } else {
         await client.invalidateQueries({
-          queryKey: ["mud"],
-          predicate: (q) => q.queryKey[1] !== data.date,
+          queryKey: ["mud", data.wellId],
+          predicate: (q) => q.queryKey[2] !== data.date,
         });
       }
     },

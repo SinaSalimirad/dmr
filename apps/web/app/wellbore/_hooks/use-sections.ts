@@ -10,36 +10,43 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useActiveWell } from "@/providers/active-well";
 export type SavedSections = Awaited<ReturnType<typeof readSections>>;
 
-export const localDraftQuery = queryOptions({
-  queryKey: ["wellbore-local-draft"],
-  enabled: typeof window !== "undefined",
-  retry: false,
-  queryFn: () => {
-    const draft = localStorage.getItem("dmr:wellbore:draft:v1");
-    return draft ? storedSections.parse(JSON.parse(draft)) : [];
-  },
-});
+export const localDraftQuery = (wellId: string) =>
+  queryOptions({
+    queryKey: ["wellbore-local-draft", wellId],
+    enabled: typeof window !== "undefined",
+    retry: false,
+    queryFn: () => {
+      const draft = localStorage.getItem(`dmr:wellbore:draft:v1:${wellId}`);
+      return draft ? storedSections.parse(JSON.parse(draft)) : [];
+    },
+  });
 
-export async function readSections({ signal }: { signal: AbortSignal }) {
-  const { data, error } = await api.wellbore.get({ fetch: { signal } });
+export async function readSections(wellId: string, signal: AbortSignal) {
+  const { data, error } = await api
+    .wells({ wellId })
+    .wellbore.get({ fetch: { signal } });
   if (error)
     throw new Error(
       error.status === 404
-        ? "The configured well was not found. Check the API well and database settings."
+        ? "Well not found. Select another well."
         : "Unable to load sections. Check the API connection.",
     );
   return snapshot(data);
 }
 
-export const sectionsQuery = queryOptions({
-  queryKey: ["wellbore"],
-  queryFn: readSections,
-});
+export const sectionsQuery = (wellId: string) =>
+  queryOptions({
+    queryKey: ["wellbore", wellId],
+    queryFn: ({ signal }) => readSections(wellId, signal),
+  });
 
 function snapshot(
-  rows: NonNullable<Awaited<ReturnType<typeof api.wellbore.get>>["data"]>,
+  rows: NonNullable<
+    Awaited<ReturnType<ReturnType<typeof api.wells>["wellbore"]["get"]>>["data"]
+  >,
 ) {
   const versions: Record<string, number> = {};
   const sections: Section[] = rows.map(
@@ -60,6 +67,8 @@ export class SectionValidationError extends Error {
 }
 
 export function useSaveSections() {
+  const { wellId } = useActiveWell();
+  const queryKey = sectionsQuery(wellId).queryKey;
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -90,8 +99,8 @@ export function useSaveSections() {
       }));
       if (!sections.length && !deleted.length) return before;
       const { data, error } = sections.length
-        ? await api.wellbore.patch({ sections, deleted })
-        : await api.wellbore.delete({ deleted });
+        ? await api.wells({ wellId }).wellbore.patch({ sections, deleted })
+        : await api.wells({ wellId }).wellbore.delete({ deleted });
       if (error) {
         if (error.status === 409)
           throw new SectionConflictError(
@@ -114,12 +123,12 @@ export function useSaveSections() {
     },
     onError: (error) => {
       if (error instanceof SectionConflictError)
-        return client.invalidateQueries({ queryKey: sectionsQuery.queryKey });
+        return client.invalidateQueries({ queryKey });
     },
     onSuccess: async (saved) => {
-      await client.cancelQueries({ queryKey: sectionsQuery.queryKey });
-      client.setQueryData(sectionsQuery.queryKey, saved);
-      await client.invalidateQueries({ queryKey: ["hydraulics"] });
+      await client.cancelQueries({ queryKey });
+      client.setQueryData(queryKey, saved);
+      await client.invalidateQueries({ queryKey: ["hydraulics", wellId] });
     },
   });
 }

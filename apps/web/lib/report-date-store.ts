@@ -14,7 +14,14 @@ export type DateGuard = { busy: boolean } & (
       save: () => Promise<boolean>;
     }
 );
-const empty = { date: "", pending: "", saving: false, busy: false };
+const empty = {
+  wellId: "",
+  switchingWell: false,
+  date: "",
+  pending: "",
+  saving: false,
+  busy: false,
+};
 
 export function createReportDateStore(
   persist = persistDate,
@@ -32,6 +39,21 @@ export function createReportDateStore(
     persist(date);
     update({ date, pending: "", saving: false });
   }
+  function selectWell(wellId: string) {
+    try {
+      sessionStorage.setItem("dmr:well", wellId);
+    } catch {
+      // Keep the in-memory selection when storage is blocked.
+    }
+    update({ wellId, pending: "", switchingWell: false, saving: false });
+  }
+  function requestWell(wellId: string) {
+    if (!wellId || state.busy || state.pending || state.wellId === wellId)
+      return;
+    commitCell?.();
+    if (guard?.dirty) update({ pending: wellId, switchingWell: true });
+    else selectWell(wellId);
+  }
   function request(date: string) {
     if (
       !state.date ||
@@ -47,22 +69,24 @@ export function createReportDateStore(
   }
   async function resolve(action: "cancel" | "discard" | "save") {
     const target = state.pending;
+    const finish = state.switchingWell ? selectWell : apply;
     if (!target || state.saving || state.busy) return;
     if (action === "cancel" || !guard?.dirty) {
-      update({ pending: "" });
+      update({ pending: "", switchingWell: false });
       return;
     }
     if (action === "discard") {
       guard.discard();
-      apply(target);
+      finish(target);
       return;
     }
     update({ saving: true });
     try {
-      if (await guard.save()) apply(target);
+      if (await guard.save()) finish(target);
     } finally {
       // Validation and mutation failures are displayed by the original editor.
-      if (state.saving) update({ saving: false, pending: "" });
+      if (state.saving)
+        update({ saving: false, pending: "", switchingWell: false });
     }
   }
   return {
@@ -75,14 +99,23 @@ export function createReportDateStore(
     snapshot: () => state,
     serverSnapshot: () => empty,
     initialize() {
-      if (!state.date) apply(initialDate());
+      if (state.date) return;
+      try {
+        const saved = sessionStorage.getItem("dmr:well");
+        if (saved) update({ wellId: saved });
+      } catch {
+        // Storage is optional.
+      }
+      apply(initialDate());
     },
     setGuard(next?: DateGuard) {
       guard = next;
       const busy = !!next?.busy;
       if (state.busy !== busy) update({ busy });
-      if (!next && state.pending && !state.saving) update({ pending: "" });
+      if (!next && state.pending && !state.saving)
+        update({ pending: "", switchingWell: false });
     },
+    requestWell,
     request,
     shift(step: -1 | 1) {
       if (state.date) request(adjacentDate(state.date, step));

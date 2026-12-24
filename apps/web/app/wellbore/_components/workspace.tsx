@@ -16,6 +16,7 @@ import { useGridShortcuts } from "@/hooks/use-grid-shortcuts";
 import { useEquipment } from "@/hooks/use-hydraulics";
 import { useReportDate, useReportDateGuard } from "@/hooks/use-report-date";
 import { reportDate } from "@/lib/report-date";
+import { useActiveWell } from "@/providers/active-well";
 import { localDraftQuery, sectionsQuery } from "../_hooks/use-sections";
 import { useWellboreForm } from "../_hooks/use-wellbore-form";
 import { preview } from "../_lib/model";
@@ -24,8 +25,9 @@ import { Schematic } from "./schematic";
 import { Sections } from "./sections";
 
 export function WellboreWorkspace() {
-  const saved = useQuery(sectionsQuery);
-  const draft = useQuery(localDraftQuery);
+  const { wellId } = useActiveWell();
+  const saved = useQuery(sectionsQuery(wellId));
+  const draft = useQuery(localDraftQuery(wellId));
   const [date] = useReportDate();
   const day = useEquipment(saved.data ? date : "");
   const [active, setActive] = useState("");

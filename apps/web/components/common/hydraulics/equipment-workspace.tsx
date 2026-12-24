@@ -34,7 +34,7 @@ export function EquipmentWorkspace({
       )}
       {day?.snapshot ? (
         <Editor
-          key={JSON.stringify([day.well, date])}
+          key={JSON.stringify([day.wellId, date])}
           latest={{ ...day, snapshot: day.snapshot }}
           reload={() => query.refetch()}
         />

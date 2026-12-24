@@ -10,7 +10,7 @@ import { type MudData, RevisionConflict, useSaveMudPits } from "./use-mud-pits";
 // Keep the original revision with unsaved edits across client-side navigation.
 const drafts = new Map<string, { data: MudData; rows: Reading[] }>();
 export function useMudReadings(latest: MudData) {
-  const key = JSON.stringify([latest.well, latest.date]);
+  const key = JSON.stringify([latest.wellId, latest.date]);
   const [data, setData] = useState(() => drafts.get(key)?.data ?? latest);
   const [rows, setRows] = useState(
     () => drafts.get(key)?.rows ?? initialRows(data),
@@ -23,7 +23,7 @@ export function useMudReadings(latest: MudData) {
   const snapshot =
     hydraulic.isError ||
     hydraulic.data?.date !== data.date ||
-    hydraulic.data.well !== data.well
+    hydraulic.data.wellId !== data.wellId
       ? null
       : hydraulic.data.snapshot;
   const baseline = initialRows(data);

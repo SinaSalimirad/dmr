@@ -4,6 +4,7 @@ import {
   Drill,
   Gauge,
   LayoutDashboard,
+  MapPin,
   PanelLeft,
   Pipette,
 } from "lucide-react";
@@ -13,7 +14,10 @@ import { cn } from "@/lib/utils";
 
 const overview = {
   label: "Report",
-  tools: [{ href: "/", label: "Daily overview", icon: LayoutDashboard }],
+  tools: [
+    { href: "/wells", label: "Wells", icon: MapPin },
+    { href: "/", label: "Daily overview", icon: LayoutDashboard },
+  ],
 };
 const well = {
   label: "Geometry",

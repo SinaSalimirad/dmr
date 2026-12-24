@@ -1,6 +1,6 @@
 import type { Transaction } from "@dmr/db/client";
-import { seedWellId } from "@dmr/db/seed/well";
 import { sha256 } from "../../utils/crypto";
+import { lockWell } from "../well/repository";
 import * as repo from "./repository";
 import type { MudUpdate } from "./types";
 
@@ -16,13 +16,11 @@ async function read(tx: Transaction, id: string, date: string) {
   };
 }
 
-export function mudWorkspace(date: string, request?: MudUpdate) {
-  const id = seedWellId;
+export function mudWorkspace(id: string, date: string, request?: MudUpdate) {
   return repo.transaction(async (tx) => {
-    const well = await repo.lockWell(tx, id, !!request);
-    if (!well) throw new InvalidMud("Well not found.");
+    const well = await lockWell(tx, id, !!request);
     const data = await read(tx, id, date);
-    if (!request) return { ...data, well: well.name };
+    if (!request) return { ...data, wellId: id, well: well.name };
     if (data.revision !== request.revision)
       throw new MudConflict("Data changed. Reload before saving.");
     const change = request.change;
@@ -77,6 +75,6 @@ export function mudWorkspace(date: string, request?: MudUpdate) {
         });
       }
     }
-    return { ...(await read(tx, id, date)), well: well.name };
+    return { ...(await read(tx, id, date)), wellId: id, well: well.name };
   });
 }

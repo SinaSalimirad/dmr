@@ -5,8 +5,8 @@ import {
   validateOperating,
   validatePump,
 } from "@dmr/calculations";
-import { seedWellId as id } from "@dmr/db/seed/well";
 import { sha256 } from "../../utils/crypto";
+import { lockWell } from "../well/repository";
 import * as repo from "./repository";
 import {
   type HydraulicRequest,
@@ -19,10 +19,13 @@ function valid<T>(result: { value: T | null; errors: Record<string, string> }) {
     throw new InvalidInputs(Object.entries(result.errors).flat().join(" "));
   return result.value;
 }
-export function workspace(date: string, request?: HydraulicRequest) {
+export function workspace(
+  id: string,
+  date: string,
+  request?: HydraulicRequest,
+) {
   return repo.transaction(async (tx) => {
-    const well = await repo.lockWell(tx, id, !!request);
-    if (!well) throw new InvalidInputs("Well not found.");
+    const well = await lockWell(tx, id, !!request);
     const { rows } = await repo.readMud(tx, id, date);
     const geometry = await repo.geometry(tx, id);
     const current = await repo.inputs(tx, id, date);
@@ -82,6 +85,7 @@ export function workspace(date: string, request?: HydraulicRequest) {
     const revision = revisionOf(inputs);
     const snapshot = inputs ? { ...inputs, revision } : null;
     return {
+      wellId: id,
       well: well.name,
       date,
       revision,

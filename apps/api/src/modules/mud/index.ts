@@ -1,9 +1,13 @@
-import { mudDate, mudRequest } from "@dmr/validations";
+import { mudDate, mudRequest, wellParams } from "@dmr/validations";
 import { Elysia } from "elysia";
+import { MissingWell } from "../well/repository";
 import { InvalidMud, MudConflict, mudWorkspace } from "./service";
 
-export const mud = new Elysia()
+export const mud = new Elysia({ prefix: "/wells/:wellId" })
+  .guard({ params: wellParams })
   .onError(({ error, status, code }) => {
+    if (error instanceof MissingWell)
+      return status(404, { message: error.message });
     if (error instanceof MudConflict)
       return status(409, { message: error.message });
     if (error instanceof InvalidMud)
@@ -26,11 +30,15 @@ export const mud = new Elysia()
       message: "Mud data unavailable. Check database configuration.",
     });
   })
-  .get("/mud", ({ query, status }) => {
+  .get("/mud", async ({ params, query, status }) => {
     const date = mudDate.safeParse(query.date);
     if (!date.success) return status(400, { message: "Invalid date" });
-    return mudWorkspace(date.data);
+    return mudWorkspace(params.wellId, date.data);
   })
-  .patch("/mud", ({ body }) => mudWorkspace(body.date, body), {
-    body: mudRequest,
-  });
+  .patch(
+    "/mud",
+    async ({ params, body }) => mudWorkspace(params.wellId, body.date, body),
+    {
+      body: mudRequest,
+    },
+  );

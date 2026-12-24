@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
+import { ActiveWellProvider, WellWorkspace } from "@/providers/active-well";
 import { QueryProvider } from "@/providers/query-provider";
 import "@/styles/globals.css";
 import { Navbar } from "@/components/common/navbar";
@@ -28,14 +29,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ReportDateProvider>
-          <Navbar />
-          <Ribbon />
+        <QueryProvider>
+          <ReportDateProvider>
+            <ActiveWellProvider>
+              <Navbar />
+              <Ribbon />
 
-          <QueryProvider>
-            <main>{children}</main>
-          </QueryProvider>
-        </ReportDateProvider>
+              <main>
+                <WellWorkspace>{children}</WellWorkspace>
+              </main>
+            </ActiveWellProvider>
+          </ReportDateProvider>
+        </QueryProvider>
       </body>
     </html>
   );

@@ -4,7 +4,7 @@ import { hydraulicInputs } from "@dmr/validations";
 import { and, eq } from "drizzle-orm";
 import type { HydraulicInputs } from "./types";
 
-export { lockWell, read as readMud, transaction } from "../mud/repository";
+export { read as readMud, transaction } from "../mud/repository";
 
 export async function inputs(tx: Transaction, id: string, date: string) {
   const [row] = await tx

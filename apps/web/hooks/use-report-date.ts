@@ -22,8 +22,8 @@ export function useReportDateState() {
     store.snapshot,
     store.serverSnapshot,
   );
-  const { request, shift, today, resolve } = store;
-  return { ...state, request, shift, today, resolve };
+  const { request, requestWell, shift, today, resolve } = store;
+  return { ...state, request, requestWell, shift, today, resolve };
 }
 export function useReportDate() {
   const { date, request } = useReportDateState();

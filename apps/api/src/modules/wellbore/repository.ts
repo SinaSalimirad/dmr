@@ -1,13 +1,13 @@
 import { db, type Transaction } from "@dmr/db/client";
-import { wellbore as sections, well } from "@dmr/db/schemas";
+import { wellbore as sections } from "@dmr/db/schemas";
 import { and, eq } from "drizzle-orm";
+import { findWell, lockWell } from "../well/repository";
 import type { Row, SectionChanges } from "./types";
 
 export const transaction = db.transaction.bind(db);
 
 export async function listSections(id: string) {
-  if (!(await db.select().from(well).where(eq(well.id, id))).length)
-    return null;
+  if (!(await findWell(id))) return null;
   return db
     .select()
     .from(sections)
@@ -19,7 +19,7 @@ export const insertSections = (rows: Row[]) =>
   db.insert(sections).values(rows).returning();
 
 export async function lockSections(tx: Transaction, id: string) {
-  await tx.select().from(well).where(eq(well.id, id)).for("update");
+  await lockWell(tx, id, true);
   return tx
     .select()
     .from(sections)
