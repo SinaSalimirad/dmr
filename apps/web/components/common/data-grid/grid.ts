@@ -96,6 +96,9 @@ export function history<T>() {
     clear() {
       past.length = future.length = 0;
     },
+    get canRedo() {
+      return future.length > 0;
+    },
     get canUndo() {
       return past.length > 0;
     },

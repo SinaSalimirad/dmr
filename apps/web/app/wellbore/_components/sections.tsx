@@ -4,10 +4,12 @@ import {
   type RowSelectionState,
   useReactTable,
 } from "@tanstack/react-table";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { Reorder } from "motion/react";
-import { type RefObject, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
+import type { history } from "@/components/common/data-grid/grid";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { columns } from "../_lib/model";
@@ -17,32 +19,36 @@ import { card, cardFooter, cardHeader, cardTitle, checkbox } from "./styles";
 const heading =
   "relative h-12 border-b border-border bg-workspace p-1 text-center text-xs font-semibold text-foreground";
 const groupHeading = cn(heading, "h-[34px] border-l");
-const shortcut = "rounded border border-border bg-workspace px-1.5 py-0.5";
 const definitions = columns.map(({ id }) => ({ id }));
 export function Sections({
   rows,
-  current,
+  discard,
+  stack,
   add,
+  save,
+  busy,
+  dirty,
   commit,
   errors,
   message,
   activate,
   editing,
-  startDrag,
-  endDrag,
 }: {
   rows: Section[];
-  current?: Section;
+  discard: () => void;
+  stack: ReturnType<typeof history<Section[]>>;
   add: (source?: Section) => void;
-  commit: (next: Section[]) => void;
+  save: () => Promise<void>;
+  busy: boolean;
+  dirty: boolean;
+  commit: (next: Section[], record?: boolean) => void;
   errors: Map<string, string>;
   message: (s: string) => void;
   activate: (id: string) => void;
   editing: RefObject<boolean>;
-  startDrag: () => void;
-  endDrag: () => void;
 }) {
   "use no memo";
+  const dragRecorded = useRef(false);
   const [selection, set] = useState<RowSelectionState>({});
   const table = useReactTable({
     data: rows,
@@ -52,7 +58,9 @@ export function Sections({
     state: { rowSelection: selection },
     onRowSelectionChange: set,
   });
-  const count = table.getSelectedRowModel().rows.length;
+  const selectedRows = table.getSelectedRowModel().rows;
+  const count = selectedRows.length;
+  const duplicateSource = count === 1 ? selectedRows[0].original : undefined;
   const model = table.getRowModel();
   return (
     <article
@@ -62,20 +70,16 @@ export function Sections({
       )}
     >
       <header className={cardHeader}>
-        <h3 className={cardTitle}>Sections</h3>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className={cardTitle}>Sections</h3>
+          {dirty && <b className="text-xs text-primary">Unsaved preview</b>}
+        </div>
+        <div className="flex flex-wrap gap-1">
           <Button
-            size="sm"
+            size="icon-sm"
             variant="ghost"
-            disabled={!current}
-            onClick={() => add(current)}
-          >
-            <Copy />
-            Duplicate
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
+            aria-label="Delete selected sections"
+            title="Delete selected sections"
             disabled={!count}
             onClick={() => {
               commit(rows.filter((r) => !selection[r.id]));
@@ -83,7 +87,57 @@ export function Sections({
             }}
           >
             <Trash2 />
-            Delete
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Duplicate selected section"
+            title="Duplicate selected section"
+            disabled={!duplicateSource}
+            onClick={() => {
+              if (duplicateSource) add(duplicateSource);
+            }}
+          >
+            <Copy />
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Undo"
+            title="Undo"
+            disabled={busy || !stack.canUndo}
+            onClick={() => commit(stack.undo(rows), false)}
+          >
+            <Undo2 />
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Redo"
+            title="Redo"
+            disabled={busy || !stack.canRedo}
+            onClick={() => commit(stack.redo(rows), false)}
+          >
+            <Redo2 />
+          </Button>
+          <Separator
+            orientation="vertical"
+            className="mx-2 h-6 w-px self-center bg-subtle/70"
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !dirty}
+            onClick={discard}
+          >
+            Discard
+          </Button>
+          <Button
+            size="sm"
+            disabled={busy || !dirty || errors.size > 0}
+            onClick={save}
+          >
+            {busy ? "Saving…" : "Save"}
           </Button>
         </div>
       </header>
@@ -92,13 +146,18 @@ export function Sections({
         className="min-w-[890px] text-[13px] table-fixed border-separate border-spacing-0"
       >
         <colgroup>
-          <col className="w-9" />
           <col className="w-10" />
+          <col className="w-9" />
           <col className="w-44" />
           <col span={9} />
         </colgroup>
         <TableHeader className="sticky top-0 z-3">
           <TableRow>
+            <TableHead
+              className={heading}
+              rowSpan={2}
+              aria-label="Move section"
+            />
             <TableHead className={heading} rowSpan={2}>
               <input
                 aria-label="Select all"
@@ -111,9 +170,6 @@ export function Sections({
                 }}
                 onChange={table.getToggleAllRowsSelectedHandler()}
               />
-            </TableHead>
-            <TableHead className={heading} rowSpan={2}>
-              #
             </TableHead>
             <TableHead className={cn(heading, "pl-2 text-left")} rowSpan={2}>
               Section type
@@ -154,9 +210,14 @@ export function Sections({
           as="tbody"
           axis="y"
           values={rows.map((r) => r.id)}
-          onReorder={(ids) =>
-            commit(ids.map((id) => model.rowsById[id].original))
-          }
+          onReorder={(ids) => {
+            // A drag can cross several rows but should undo in one step.
+            commit(
+              ids.map((id) => model.rowsById[id].original),
+              !dragRecorded.current,
+            );
+            dragRecorded.current = true;
+          }}
         >
           {model.rows.map((r) => (
             <SectionRow
@@ -170,8 +231,9 @@ export function Sections({
               commit={commit}
               errors={errors}
               message={message}
-              startDrag={startDrag}
-              endDrag={endDrag}
+              endDrag={() => {
+                dragRecorded.current = false;
+              }}
               move={(offset) => {
                 const to = r.index + offset;
                 if (!rows[to]) return;
@@ -191,7 +253,7 @@ export function Sections({
       )}
       <button
         type="button"
-        className="flex items-center gap-2 px-5 py-4 font-medium text-primary"
+        className="flex w-full items-center gap-2 px-5 py-4 font-medium text-primary hover:bg-workspace"
         onClick={() => add()}
       >
         <Plus size={16} />
@@ -200,10 +262,6 @@ export function Sections({
       <footer className={cardFooter}>
         <span>
           {rows.length} section{rows.length === 1 ? "" : "s"} · {count} selected
-        </span>
-        <span>
-          <kbd className={shortcut}>Tab</kbd> Next cell　
-          <kbd className={shortcut}>Enter</kbd> Next row
         </span>
       </footer>
     </article>

@@ -18,9 +18,8 @@ export function SectionRow({
   commit,
   errors,
   move,
-  message,
-  startDrag,
   endDrag,
+  message,
 }: {
   rows: Section[];
   index: number;
@@ -30,10 +29,9 @@ export function SectionRow({
   editing: RefObject<boolean>;
   commit: (next: Section[]) => void;
   errors: Map<string, string>;
+  endDrag: () => void;
   move: (offset: number) => void;
   message: (text: string) => void;
-  startDrag: () => void;
-  endDrag: () => void;
 }) {
   const controls = useDragControls();
   const row = rows[index];
@@ -43,7 +41,6 @@ export function SectionRow({
       value={row.id}
       dragListener={false}
       dragControls={controls}
-      onDragStart={startDrag}
       onDragEnd={endDrag}
       className={cn(
         "relative [&>td]:h-12 [&>td]:border-b [&>td]:border-border",
@@ -52,19 +49,10 @@ export function SectionRow({
       data-selected={selected}
       onPointerDown={activate}
     >
-      <td className="text-center">
-        <input
-          className={checkbox}
-          aria-label={`Select row ${index + 1}`}
-          type="checkbox"
-          checked={selected}
-          onChange={select}
-        />
-      </td>
       <td className={selected ? "text-primary" : "text-subtle"}>
         <button
           type="button"
-          className="flex items-center gap-1 touch-none cursor-grab"
+          className="flex w-full items-center justify-center gap-1 touch-none cursor-ns-resize!"
           aria-label={`Move section ${index + 1}`}
           title="Drag or use ↑ and ↓"
           onPointerDown={(e) => controls.start(e)}
@@ -79,6 +67,15 @@ export function SectionRow({
           {index + 1}
         </button>
       </td>
+      <td className="text-center">
+        <input
+          className={checkbox}
+          aria-label={`Select row ${index + 1}`}
+          type="checkbox"
+          checked={selected}
+          onChange={select}
+        />
+      </td>
       {columns.map((column, col) => {
         const key = column.id;
         const value = row[key];
@@ -90,6 +87,7 @@ export function SectionRow({
               : String(numberOf(row, key) ?? value ?? "—");
         return (
           <EditableCell
+            disableEnterNavigation
             className={cn(
               key === "section_type" && "text-left pl-2",
               (key === "top_md" || key === "section_size") && "border-l",
@@ -114,9 +112,14 @@ export function SectionRow({
               )
             }
             paste={(text) => {
+              const singleCell = !/[\t\r\n]/.test(
+                text.replace(/\r?\n$|\r$/, ""),
+              );
               try {
                 commit(
                   pasteRows(rows, columns, index, col, text, (r) => {
+                    // Like typing, a single paste can leave the draft incomplete.
+                    if (singleCell) return;
                     const result = parse(r);
                     return result.success
                       ? undefined

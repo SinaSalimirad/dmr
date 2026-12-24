@@ -13,7 +13,7 @@ export function useGridShortcuts({
   busy: boolean;
   dirty: boolean;
   save: () => Promise<unknown>;
-  undo: (redo: boolean) => void;
+  undo?: (redo: boolean) => void;
   blocked?: boolean;
 }) {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
@@ -34,6 +34,7 @@ export function useGridShortcuts({
         document.activeElement.blur();
       queueMicrotask(submit);
     } else if (
+      undo &&
       key === "z" &&
       !editing.current &&
       !busy &&

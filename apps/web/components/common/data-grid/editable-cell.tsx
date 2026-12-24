@@ -28,6 +28,7 @@ export function EditableCell<T extends { id: string }>({
   index,
   col,
   width,
+  disableEnterNavigation = false,
   display,
   control,
   copyValue,
@@ -44,6 +45,7 @@ export function EditableCell<T extends { id: string }>({
   index: number;
   col: number;
   width: number;
+  disableEnterNavigation?: boolean;
   display: ReactNode;
   copyValue?: string;
   control?: (
@@ -161,6 +163,7 @@ export function EditableCell<T extends { id: string }>({
         if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing)
           return;
         const key = e.key;
+        if (disableEnterNavigation && key === "Enter") return;
         if (draft !== null) {
           if (key === "Escape") {
             e.preventDefault();

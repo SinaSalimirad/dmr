@@ -84,8 +84,9 @@ export function useWellboreForm(
     ) {
       setBaseline(saved);
       form.reset({ sections: saved.sections });
+      onReset();
     }
-  }, [saved, baseline, form]);
+  }, [saved, baseline, form, onReset]);
 
   function clearFeedback() {
     setServerErrors(new Map());

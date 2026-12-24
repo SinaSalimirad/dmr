@@ -4,8 +4,7 @@ import type { Section } from "@dmr/validations/wellbore";
 import { wellboreSchema } from "@dmr/validations/wellbore";
 import { useStore } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
-import { LoaderCircle, Plus, Save, Undo2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { focusCell } from "@/components/common/data-grid/editable-cell";
 import { history } from "@/components/common/data-grid/grid";
 import { LoadingWorkspace } from "@/components/common/engineering";
@@ -15,7 +14,6 @@ import { useEditNavigation } from "@/hooks/use-edit-navigation";
 import { useGridShortcuts } from "@/hooks/use-grid-shortcuts";
 import { useEquipment } from "@/hooks/use-hydraulics";
 import { useReportDate, useReportDateGuard } from "@/hooks/use-report-date";
-import { reportDate } from "@/lib/report-date";
 import { useActiveWell } from "@/providers/active-well";
 import { localDraftQuery, sectionsQuery } from "../_hooks/use-sections";
 import { useWellboreForm } from "../_hooks/use-wellbore-form";
@@ -30,9 +28,13 @@ export function WellboreWorkspace() {
   const draft = useQuery(localDraftQuery(wellId));
   const [date] = useReportDate();
   const day = useEquipment(saved.data ? date : "");
+  const [stack] = useState(() => history<Section[]>());
   const [active, setActive] = useState("");
   const [message, setMessage] = useState("");
-  const [stack] = useState(() => history<Section[]>());
+  const resetHistory = useCallback(() => {
+    stack.clear();
+    setMessage("");
+  }, [stack]);
   const {
     form,
     notice,
@@ -41,10 +43,7 @@ export function WellboreWorkspace() {
     editing,
     clearFeedback,
     serverErrors,
-  } = useWellboreForm(saved.data, () => {
-    stack.clear();
-    setMessage("");
-  });
+  } = useWellboreForm(saved.data, resetHistory);
   const rows = useStore(form.store, (s) => s.values.sections);
   const busy = useStore(form.store, (s) => s.isSubmitting);
   const dirty = useStore(form.store, (s) => !s.isDefaultValue);
@@ -57,23 +56,18 @@ export function WellboreWorkspace() {
   const previous =
     draft.data?.filter((d) => !baseline.sections.some((s) => s.id === d.id)) ??
     [];
-  const drag = useRef<Section[] | null>(null);
   function commit(next: Section[], record = true) {
-    if (busy) return;
-    const before = form.state.values.sections;
-    if (before === next) return;
-    if (record && !drag.current) stack.record(before);
+    const currentRows = form.state.values.sections;
+    if (busy || currentRows === next) return;
+    if (record) stack.record(currentRows);
     clearFeedback();
     form.setFieldValue("sections", next);
     setMessage("");
   }
-  function undo(redo = false) {
-    const before = form.state.values.sections;
-    commit(redo ? stack.redo(before) : stack.undo(before), false);
-  }
   function add(source?: Section) {
     const row: Section = {
       section_type: "conductor",
+      top_md: 0,
       ...source,
       id: crypto.randomUUID(),
     };
@@ -102,7 +96,7 @@ export function WellboreWorkspace() {
     },
   });
   useEditNavigation(dirty, busy);
-  useGridShortcuts({ editing, busy, dirty, save, undo, blocked: !saved.data });
+  useGridShortcuts({ editing, busy, dirty, save, blocked: !saved.data });
   if (!saved.data)
     return (
       <div className="p-8">
@@ -136,43 +130,14 @@ export function WellboreWorkspace() {
             Actual and planned sections · Measured depth from surface
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="self-center text-subtle">{day.data?.well}</span>
-          <Button variant="outline" disabled={busy} onClick={() => add()}>
-            <Plus />
-            Add section
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy || !stack.canUndo}
-            onClick={() => undo()}
-          >
-            <Undo2 />
-            Undo
-          </Button>
-          <Button disabled={busy || !dirty || errors.size > 0} onClick={save}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save
-            changes
-          </Button>
-        </div>
+        <span className="text-subtle">{day.data?.well}</span>
       </header>
       <Summary data={data} />
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <strong>Current well geometry</strong> · Operating inputs{" "}
-        {date && reportDate(date)}
-        {day.isError ? (
+        <strong>Current well geometry</strong>
+        {day.isError && (
           <button type="button" onClick={() => day.refetch()}>
             Retry operating inputs
-          </button>
-        ) : day.isLoading ? (
-          "Loading…"
-        ) : !day.data?.snapshot ? (
-          "No report inputs"
-        ) : null}
-        {dirty && <b className="text-primary">Unsaved preview</b>}
-        {dirty && (
-          <button type="button" disabled={busy} onClick={discard}>
-            Discard changes
           </button>
         )}
         {!dirty && previous.length > 0 && (
@@ -195,24 +160,17 @@ export function WellboreWorkspace() {
             <Sections
               key={JSON.stringify(baseline.versions)}
               rows={rows}
-              current={current}
+              discard={discard}
+              stack={stack}
               add={add}
+              save={save}
+              busy={busy}
+              dirty={dirty}
               commit={commit}
               errors={errors}
               message={setMessage}
               activate={setActive}
               editing={editing}
-              startDrag={() => {
-                drag.current = rows;
-              }}
-              endDrag={() => {
-                if (drag.current && drag.current !== form.state.values.sections)
-                  stack.record(drag.current);
-                drag.current = null;
-                setMessage(
-                  "Display order only · Saved sections are sorted by top MD.",
-                );
-              }}
             />
           </div>
           <Comparison row={current} />
