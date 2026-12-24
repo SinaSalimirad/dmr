@@ -1,8 +1,7 @@
 "use client";
 
 import { Tabs } from "@animate-ui/react/primitives/base-ui/tabs";
-import { ChevronDown, ChevronUp, PanelLeft, PanelTop } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown, ChevronUp, PanelTop } from "lucide-react";
 import { useState } from "react";
 import {
   DropdownMenu,
@@ -11,18 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { HydraulicLinks } from "./hydraulic-links";
-
-const tabs = [
-  "Home",
-  "Data",
-  "Mud",
-  "Geometry",
-  "Equipment",
-  "Calculations",
-  "Reports",
-  "Administration",
-];
+import { RibbonTools, ribbonTabs } from "./ribbon-tools";
 
 export function Ribbon() {
   const [collapsed, setCollapsed] = useState(false);
@@ -30,7 +18,7 @@ export function Ribbon() {
   const toggleLabel = collapsed ? "Expand ribbon" : "Collapse ribbon";
   return (
     <Tabs.Root
-      defaultValue="Geometry"
+      defaultValue="Home"
       onValueChange={() => setCollapsed(false)}
       id="robbin"
       aria-label="Ribbon"
@@ -42,7 +30,7 @@ export function Ribbon() {
           aria-label="Ribbon tabs"
           className="relative flex overflow-x-auto px-3 scrollbar-none"
         >
-          {tabs.map((tab) => (
+          {ribbonTabs.map(({ name: tab }) => (
             <Tabs.Tab
               key={tab}
               value={tab}
@@ -103,48 +91,13 @@ export function Ribbon() {
         hidden={collapsed}
         className="overflow-clip border-[#dfe7f3] border-t dark:border-slate-700"
       >
-        {tabs.map((tab) => (
+        {ribbonTabs.map(({ name: tab, groups }) => (
           <Tabs.Panel
             key={tab}
             value={tab}
-            className={cn("px-4 py-2", compact ? "min-h-12" : "min-h-23.75")}
+            className={cn("py-2", compact ? "min-h-12" : "min-h-23.75")}
           >
-            {["Home", "Equipment", "Calculations"].includes(tab) && (
-              <HydraulicLinks />
-            )}
-            {tab === "Mud" && (
-              <Link
-                href="/mud-pits"
-                className="inline-flex rounded px-3 py-2 text-sm font-medium text-blue-600 hover:bg-muted"
-              >
-                Mud Pits & Systems
-              </Link>
-            )}
-            {tab === "Geometry" && (
-              <div className="w-fit">
-                <Link
-                  href="/wellbore"
-                  scroll={false}
-                  className={cn(
-                    "flex items-center justify-center gap-1 rounded text-xs font-medium hover:bg-blue-50 dark:hover:bg-muted",
-                    compact ? "h-8 px-3" : "h-14 w-21.5 flex-col",
-                  )}
-                >
-                  <PanelLeft
-                    size={22}
-                    strokeWidth={1.7}
-                    aria-hidden="true"
-                    className="text-[#0054db] dark:text-blue-400"
-                  />
-                  Wellbore
-                </Link>
-                {!compact && (
-                  <div className="mt-2 text-center text-[11px] leading-3.75 text-[#52698d] dark:text-slate-400">
-                    Wellbores
-                  </div>
-                )}
-              </div>
-            )}
+            <RibbonTools groups={groups} compact={compact} />
           </Tabs.Panel>
         ))}
       </div>
