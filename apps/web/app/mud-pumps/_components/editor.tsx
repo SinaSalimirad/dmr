@@ -1,13 +1,12 @@
-import { Plus } from "lucide-react";
 import Link from "next/link";
 import { EditorActions } from "@/components/common/hydraulics/editor-actions";
 import { Button } from "@/components/ui/button";
 import type { Day } from "@/hooks/use-hydraulics";
 
 import { type PumpDay, usePumpEditor } from "../_hooks/use-pump-editor";
-import { Calculation, Diagnostics, Performance, Summary } from "./outputs";
+import { Contribution } from "./contribution";
+import { Details, Diagnostics, Performance, Summary } from "./outputs";
 import { PumpTable } from "./pump-table";
-import { Schematic } from "./schematic";
 
 export function Editor({
   latest,
@@ -37,15 +36,11 @@ export function Editor({
             Mud pumps
           </h1>
           <p className="text-subtle">
-            Single-acting triplex pumps · Only routed pumps contribute to flow.
+            Configure triplex pumps, operating speeds, and circulation routing.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="self-center text-subtle">{latest.well}</span>{" "}
-          <Button variant="outline" disabled={e.busy} onClick={() => e.add()}>
-            <Plus />
-            Add pump
-          </Button>
           <EditorActions
             editor={e}
             discard={e.conflict ? refresh : () => e.reset(latest)}
@@ -79,14 +74,16 @@ export function Editor({
             </Button>
           </>
         ) : null}
-        <Diagnostics data={e.result} />
       </div>
-      {e.selected && (
-        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
-          <Schematic key={e.selected.row.id} pump={e.selected} />
-          <Calculation pump={e.selected} />
-        </div>
-      )}
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
+        <Details pump={e.selected} />
+        <Contribution
+          data={e.result}
+          selected={e.selected?.row.id}
+          select={e.select}
+        />
+      </div>
+      <Diagnostics data={e.result} />
       <Performance data={e.result} />
       <Link
         className="justify-self-end font-medium text-primary"

@@ -1,7 +1,4 @@
-import { Combobox } from "@base-ui/react/combobox";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { ChevronDown, Plus } from "lucide-react";
-import { useState } from "react";
 import { label } from "@/components/common/data-grid/grid";
 import { StatusBadge } from "@/components/common/engineering";
 import {
@@ -18,8 +15,9 @@ import {
   type Reading,
   type System,
   types,
+  unassigned,
 } from "../_lib/readings";
-import { field, tone } from "./styles";
+import { tone } from "./styles";
 
 export function Status({ status }: { status: Reading["status"] }) {
   return (
@@ -30,7 +28,7 @@ export function Status({ status }: { status: Reading["status"] }) {
           ? "bg-success/10"
           : status === "reserve"
             ? "bg-planned/10"
-            : "bg-slate-400/10",
+            : "bg-muted",
       )}
     >
       {label(status)}
@@ -60,18 +58,16 @@ export function Routing({ row, open, setOpen, change }: Control) {
       >
         <SelectValue className="justify-center">
           {row.in_loop === null ? (
-            <span className="text-amber-700 dark:text-amber-300">
-              Unconfirmed
-            </span>
+            <span className="text-destructive">Unconfirmed</span>
           ) : (
             <span className="inline-flex items-center gap-1.5">
               <span
                 className={cn(
                   "flex h-4 w-7 rounded-full p-0.5",
-                  row.in_loop ? "justify-end bg-success" : "bg-slate-400",
+                  row.in_loop ? "justify-end bg-success" : "bg-subtle",
                 )}
               >
-                <span className="size-3 rounded-full bg-white" />
+                <span className="size-3 rounded-full bg-background" />
               </span>
               {row.in_loop ? "On" : "Off"}
             </span>
@@ -89,94 +85,47 @@ export function Routing({ row, open, setOpen, change }: Control) {
     </Select>
   );
 }
-export function SystemPicker({
+type SystemOption = System & { current?: System };
+export function SystemSelect({
   open,
   setOpen,
   row,
   change,
   options,
-  create,
-  search,
-}: Control & { options: System[]; create?: () => void; search: string }) {
-  const selection = options.find((s) => s.id === row.system) ?? null;
-  const [query, setQuery] = useState<string | null>(null);
+}: Control & { options: SystemOption[] }) {
+  const selected = options.find((s) => s.id === row.system);
   return (
-    <Combobox.Root
-      items={options}
-      value={selection}
-      itemToStringLabel={(s) => s.name}
-      isItemEqualToValue={(a, b) => a.id === b.id}
+    <Select
+      value={row.system ?? unassigned}
       open={open}
-      onOpenChange={(v) => {
-        setOpen(v);
-        setQuery(null);
+      onOpenChange={setOpen}
+      onValueChange={(value) => {
+        if (value !== null) change(value === unassigned ? null : value);
       }}
-      inputValue={query ?? search}
-      onInputValueChange={setQuery}
-      onValueChange={(s) => change(s?.id ?? null)}
     >
-      <Combobox.Trigger
-        tabIndex={-1}
+      <SelectTrigger
         aria-label={`Mud system for ${row.name}`}
-        className="absolute inset-0 flex w-full items-center justify-between gap-1 px-3 outline-none"
+        tabIndex={-1}
+        className="absolute inset-0 w-full rounded-none border-0 px-2 text-[13px] shadow-none focus-visible:ring-0 data-[size=default]:h-full"
       >
-        <span className="truncate">{selection?.name ?? "—"}</span>
-        <ChevronDown size={14} className="shrink-0 text-subtle" />
-      </Combobox.Trigger>
-      <Combobox.Portal>
-        <Combobox.Positioner sideOffset={4} align="start" className="z-50">
-          <Combobox.Popup
-            data-theme="engineering"
-            className="w-60 rounded-lg border border-border bg-background p-2 text-sm text-foreground shadow-md"
-          >
-            <Combobox.Input
-              aria-label="Search mud systems"
-              placeholder="Search systems…"
-              className={field}
-            />
-            <Combobox.Empty className="text-subtle">
-              No matching systems
-            </Combobox.Empty>
-            <Combobox.List className="max-h-44 overflow-auto">
-              {(s: System) => (
-                <Combobox.Item
-                  key={s.id}
-                  value={s}
-                  className="cursor-pointer rounded p-2 data-highlighted:bg-actual-surface data-selected:text-primary"
-                >
-                  <div className="truncate">{s.name}</div>
-                  <div className="text-xs text-subtle">{types[s.type]}</div>
-                </Combobox.Item>
-              )}
-            </Combobox.List>
-            <div className="flex justify-between border-t border-border pt-2 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  change(null);
-                  setOpen(false);
-                }}
-              >
-                Clear
-              </button>
-              {create && (
-                <button
-                  type="button"
-                  className="flex items-center gap-1 text-primary"
-                  onClick={() => {
-                    setOpen(false);
-                    create();
-                  }}
-                >
-                  <Plus size={14} />
-                  Create mud system
-                </button>
-              )}
-            </div>
-          </Combobox.Popup>
-        </Combobox.Positioner>
-      </Combobox.Portal>
-    </Combobox.Root>
+        <SelectValue className="min-w-0">
+          <span className="truncate">{selected?.name ?? "Unassigned"}</span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent
+        align="start"
+        alignItemWithTrigger={false}
+        className="w-max max-w-80 bg-background text-foreground"
+      >
+        <SelectItem value={unassigned}>Unassigned / Other</SelectItem>
+        {options.map((s) => (
+          <SelectItem key={s.id} value={s.id}>
+            {s.name} · {types[s.type]}
+            {s.current && ` · Now ${s.current.name} (${types[s.current.type]})`}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 export function Fill({
@@ -194,7 +143,7 @@ export function Fill({
         aria-label={detail}
         className="mx-auto flex items-center gap-2 text-primary"
       >
-        <span className="h-2 w-24 overflow-hidden rounded-full bg-muted">
+        <span className="h-2 w-5 overflow-hidden rounded-full bg-muted">
           <span
             className={cn(
               "block h-full rounded-full bg-current",
@@ -214,4 +163,11 @@ export function Fill({
       </Tooltip.Portal>
     </Tooltip.Root>
   );
+}
+export function routing(row: Reading) {
+  return row.in_loop === null
+    ? "Unconfirmed"
+    : row.in_loop
+      ? "On loop"
+      : "Off loop";
 }

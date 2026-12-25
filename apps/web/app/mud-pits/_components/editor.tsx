@@ -1,35 +1,30 @@
 "use client";
 
-import { FlaskConical, LoaderCircle, Plus, Save, Undo2 } from "lucide-react";
+import Link from "next/link";
 import { workspace } from "@/components/common/engineering-styles";
 import { Button } from "@/components/ui/button";
 import type { MudData } from "../_hooks/use-mud-pits";
 import { useMudReadings } from "../_hooks/use-mud-readings";
+import { Details } from "./details";
 import { Management } from "./management";
-import { Inventory, Loop, Summary } from "./overview";
+import { Inventory, Summary } from "./overview";
 import { ReadingsTable } from "./readings-table";
+import { Tanks } from "./schematic";
 export function MudPitsEditor({ data: latest }: { data: MudData }) {
+  const e = useMudReadings(latest);
   const {
     data,
     rows,
     result,
     notice,
-    message,
     dirty,
-    editing,
-    commit,
-    save,
-    undo,
     discard,
-    canUndo,
     manage,
     panel,
     mutation,
     conflict,
     busy,
-    loading,
-    failed,
-  } = useMudReadings(latest);
+  } = e;
   const fresh = !dirty && !data.rows.length && rows.length > 0;
   const errors = fresh
     ? 0
@@ -37,8 +32,6 @@ export function MudPitsEditor({ data: latest }: { data: MudData }) {
         (total, d) => total + Object.keys(d.errors).length,
         0,
       );
-  const included = new Set(rows.map((r) => r.id));
-  const missing = data.pits.filter((p) => !included.has(p.id));
   const error = mutation.error?.message;
   return (
     <section aria-label="Mud pits and systems" className={workspace}>
@@ -48,73 +41,23 @@ export function MudPitsEditor({ data: latest }: { data: MudData }) {
             Mud pits &amp; systems
           </h1>
           <p className="text-subtle">
-            Daily readings · Only active pits on the loop contribute to
-            circulation.
+            Manage drilling fluid systems, assigned pits, and daily surface
+            inventory.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="self-center text-subtle">{data.well}</span>
-          <Button
-            variant="outline"
-            disabled={busy || dirty}
-            onClick={() => manage({ kind: "systems" })}
-          >
-            <FlaskConical />
-            Mud systems
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy || dirty}
-            onClick={() => manage({ kind: "pit" })}
-          >
-            <Plus />
-            Add pit
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy || !canUndo}
-            onClick={() => undo()}
-          >
-            <Undo2 />
-            Undo
-          </Button>
-          <Button
-            disabled={busy || !dirty || !result.change || conflict}
-            onClick={save}
-          >
-            {busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save
-            readings
-          </Button>
-        </div>
+        <span className="text-subtle">{data.well}</span>
       </header>
       <Summary {...result} />
-      {(fresh || dirty || notice || error || conflict || errors > 0) && (
-        <div className="flex flex-wrap items-center gap-3 text-xs">
+      {(fresh || notice || error || conflict) && (
+        <div
+          className="flex flex-wrap items-center gap-3 text-xs text-subtle"
+          aria-live="polite"
+        >
           {fresh && (
             <p className="text-subtle">
               No readings saved for this date. Enter 0 for empty pits and
               confirm routing for active pits.
             </p>
-          )}
-          {dirty && (
-            <>
-              <strong className="text-primary">Unsaved preview</strong>
-              <span>Save or discard before managing pits and systems.</span>
-              <button
-                type="button"
-                className="underline"
-                disabled={busy}
-                onClick={discard}
-              >
-                Discard edits
-              </button>
-            </>
-          )}
-          {errors > 0 && (
-            <span className="text-destructive" role="alert">
-              {errors} {errors === 1 ? "error" : "errors"} · Check highlighted
-              cells
-            </span>
           )}
           {!panel && (
             <output className={error || conflict ? "text-destructive" : ""}>
@@ -137,17 +80,25 @@ export function MudPitsEditor({ data: latest }: { data: MudData }) {
           )}
         </div>
       )}
-      <div className="min-w-0" inert={busy}>
-        <ReadingsTable
-          {...{ rows, editing, dirty, commit, manage, message, missing }}
-          details={result.details}
-          systems={data.systems}
-        />
+      <div
+        inert={busy}
+        className="grid min-w-0 grid-cols-1 items-start gap-5 min-[1300px]:grid-cols-[minmax(0,1fr)_minmax(325px,28%)]"
+      >
+        <div className="grid min-w-0 grid-cols-1 gap-5 [&_[data-slot=table-container]]:scrollbar-none">
+          <ReadingsTable e={e} errors={errors} />
+          <Details e={e} />
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-5">
+          <Tanks e={e} />
+          <Inventory inventory={result.inventory} />
+        </div>
       </div>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Inventory inventory={result.inventory} />
-        <Loop {...result} loading={loading} failed={failed} />
-      </div>
+      <Link
+        className="justify-self-end font-medium text-primary"
+        href="/hydraulics"
+      >
+        View Hydraulics ↗
+      </Link>
       {panel && (
         <Management
           key={JSON.stringify(panel)}

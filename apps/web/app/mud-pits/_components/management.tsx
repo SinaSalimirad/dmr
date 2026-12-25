@@ -1,5 +1,6 @@
 import { type MudChange, mudChange } from "@dmr/validations/mud";
-import { Ellipsis, Plus } from "lucide-react";
+import { useForm, useStore } from "@tanstack/react-form";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,61 +10,47 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { MudData } from "../_hooks/use-mud-pits";
-import { decimal, types } from "../_lib/readings";
+import { decimal, type Panel, types } from "../_lib/readings";
 import { field } from "./styles";
-export type Panel =
-  | { kind: "pit" | "system"; id?: string; remove?: boolean }
-  | { kind: "systems" };
-export function Actions({
+export function ConfigurationButtons({
   kind,
-  id,
-  name,
-  show,
+  item,
   disabled,
+  show,
 }: {
   kind: "pit" | "system";
-  id: string;
-  name: string;
-  show: (v: Panel) => void;
-  disabled?: boolean;
+  item?: { id: string; name: string } | null;
+  disabled: boolean;
+  show: (panel: Panel) => void;
 }) {
+  const label = item
+    ? `${kind === "pit" ? "physical pit" : "system"} · ${item.name}`
+    : "selected configuration";
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={disabled}
-        aria-label={`Actions for ${name}`}
-        className="inline-grid size-8 place-items-center rounded hover:bg-muted disabled:opacity-40"
+    <>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        title={`Delete ${label}`}
+        aria-label={`Delete ${label}`}
+        disabled={disabled || !item}
+        onClick={() => item && show({ kind, id: item.id, remove: true })}
       >
-        <Ellipsis size={17} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => show({ kind, id })}>
-          Edit
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => show({ kind, id, remove: true })}
-        >
-          Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <Trash2 />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        title={`Edit ${label}`}
+        aria-label={`Edit ${label}`}
+        disabled={disabled || !item}
+        onClick={() => item && show({ kind, id: item.id })}
+      >
+        <Pencil />
+      </Button>
+    </>
   );
 }
 export function Management({
@@ -82,24 +69,59 @@ export function Management({
   error?: string;
 }) {
   const [problem, setProblem] = useState("");
-  const assigned = new Map<string, number>();
-  if (panel.kind === "systems")
-    for (const row of data.rows) {
-      const key = row.mud_system_id;
-      if (key) assigned.set(key, (assigned.get(key) ?? 0) + 1);
-    }
-  const list = panel.kind === "systems";
   const pit = panel.kind === "pit";
-  const id = panel.kind === "systems" ? undefined : panel.id;
-  const remove = panel.kind !== "systems" && panel.remove;
+  const { id, remove } = panel;
   const tank = data.pits.find((p) => p.id === id);
   const system = data.systems.find((s) => s.id === id);
+  const parent =
+    panel.kind === "pit"
+      ? data.systems.find((s) => s.id === panel.systemId)
+      : undefined;
   const item = pit ? tank : system;
   const noun = pit ? "pit" : "system";
-  const title = list
-    ? "Mud systems"
-    : `${remove ? "Delete" : id ? "Edit" : "Add"} ${noun}`;
-  const cancel = () => show(pit || list ? null : { kind: "systems" });
+  const title = `${remove ? "Delete" : id ? "Edit" : "Add"} ${noun}`;
+  const form = useForm({
+    defaultValues: {
+      name: item?.name ?? "",
+      capacity: String(tank?.capacity ?? ""),
+      type: String(system?.type ?? ""),
+    },
+    onSubmit: ({ value }) => {
+      if (busy) return;
+      if (remove && id) {
+        save({ action: pit ? "removePit" : "removeSystem", id });
+        return;
+      }
+
+      const name = value.name.trim();
+      if (!name) return setProblem("Enter a name.");
+      if (
+        (pit ? data.pits : data.systems).some(
+          (p) => p.id !== id && p.name === name,
+        )
+      )
+        return setProblem("This name already exists.");
+      const parsed = mudChange.safeParse(
+        pit
+          ? {
+              action: "pit",
+              id,
+              name,
+              capacity: decimal(value.capacity),
+            }
+          : { action: "system", id, name, type: value.type },
+      );
+      if (!parsed.success)
+        return setProblem(
+          pit
+            ? "Enter a positive capacity below 1,000,000 bbl with up to 4 decimals."
+            : "Check the system name and type.",
+        );
+      setProblem("");
+      save(parsed.data);
+    },
+  });
+  const values = useStore(form.store, (state) => state.values);
   return (
     <Dialog
       open
@@ -119,161 +141,98 @@ export function Management({
           <DialogDescription>
             {remove
               ? `Delete ${item?.name}? Historical records cannot be deleted here.`
-              : pit
-                ? "Configure the physical tank for this well."
-                : "Manage drilling fluid systems for the current well."}
+              : pit && !id
+                ? `Save the physical tank for this well and add it to the ${data.date} draft under ${parent?.name ?? "Unassigned / Other"}. Use Save readings to persist the daily entry.`
+                : pit
+                  ? "Configure the physical tank for this well."
+                  : "Manage drilling fluid systems for the current well."}
           </DialogDescription>
         </DialogHeader>
-        {list ? (
-          <div className="min-w-0 space-y-3">
-            <Button onClick={() => show({ kind: "system" })}>
-              <Plus />
-              Add system
-            </Button>
-            {data.systems.length ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {["Name", "Type", "Assigned pits", "Actions"].map((t) => (
-                      <TableHead key={t}>{t}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.systems.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="max-w-56 truncate" title={s.name}>
-                        {s.name}
-                      </TableCell>
-                      <TableCell>{types[s.type]}</TableCell>
-                      <TableCell>{assigned.get(s.id) ?? 0}</TableCell>
-                      <TableCell>
-                        <Actions
-                          kind="system"
-                          id={s.id}
-                          name={s.name}
-                          show={show}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <p>No mud systems yet.</p>
-            )}
-          </div>
-        ) : (
-          <form
-            className="space-y-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (busy) return;
-              if (remove && id) {
-                save({ action: pit ? "removePit" : "removeSystem", id });
-                return;
-              }
-              const form = new FormData(e.currentTarget);
-              const name = String(form.get("name") ?? "").trim();
-              if (!name) return setProblem("Enter a name.");
-              if (
-                (pit ? data.pits : data.systems).some(
-                  (p) => p.id !== id && p.name === name,
-                )
-              )
-                return setProblem("This name already exists.");
-              const parsed = mudChange.safeParse(
-                pit
-                  ? {
-                      action: "pit",
-                      id,
-                      name,
-                      capacity: decimal(String(form.get("capacity"))),
-                    }
-                  : { action: "system", id, name, type: form.get("type") },
-              );
-              if (!parsed.success)
-                return setProblem(
-                  pit
-                    ? "Enter a positive capacity below 1,000,000 bbl with up to 4 decimals."
-                    : "Check the system name and type.",
-                );
-              setProblem("");
-              save(parsed.data);
-            }}
-          >
-            {!remove && (
-              <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+        <form
+          className="space-y-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            form.handleSubmit();
+          }}
+        >
+          {!remove && (
+            <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-2 font-medium">
+                {pit ? "Pit" : "System"} name
+                <input
+                  className={field}
+                  required
+                  maxLength={128}
+                  name="name"
+                  value={values.name}
+                  onChange={(e) => form.setFieldValue("name", e.target.value)}
+                />
+              </label>
+              {pit ? (
                 <label className="space-y-2 font-medium">
-                  {pit ? "Pit" : "System"} name
+                  Capacity (bbl)
                   <input
                     className={field}
+                    name="capacity"
                     required
-                    maxLength={128}
-                    name="name"
-                    defaultValue={item?.name}
+                    inputMode="decimal"
+                    value={values.capacity}
+                    onChange={(e) =>
+                      form.setFieldValue("capacity", e.target.value)
+                    }
                   />
                 </label>
-                {pit ? (
-                  <label className="space-y-2 font-medium">
-                    Capacity (bbl)
-                    <input
-                      className={field}
-                      name="capacity"
-                      required
-                      inputMode="decimal"
-                      defaultValue={tank?.capacity}
-                    />
-                  </label>
-                ) : (
-                  <label className="space-y-2 font-medium">
-                    System type
-                    <select
-                      className={field}
-                      name="type"
-                      defaultValue={system?.type}
-                    >
-                      {Object.entries(types).map(([v, t]) => (
-                        <option key={v} value={v}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </fieldset>
-            )}
-            {id && !remove && (
-              <p className="text-xs text-subtle">
-                {pit
-                  ? "Changes to pit configuration do not modify previously saved daily readings."
-                  : "Saved readings retain their original system name and type."}
-              </p>
-            )}
-            {(problem || error) && (
-              <p role="alert" className="text-destructive">
-                {problem || error}
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                disabled={busy}
-                variant="outline"
-                onClick={cancel}
-              >
-                Cancel
-              </Button>
-              <Button
-                disabled={busy}
-                type="submit"
-                variant={remove ? "destructive" : "default"}
-              >
-                {busy ? "Saving…" : remove ? `Delete ${noun}` : `Save ${noun}`}
-              </Button>
-            </div>
-          </form>
-        )}
+              ) : (
+                <label className="space-y-2 font-medium">
+                  System type
+                  <select
+                    className={field}
+                    name="type"
+                    required
+                    value={values.type}
+                    onChange={(e) => form.setFieldValue("type", e.target.value)}
+                  >
+                    <option value="">Choose type</option>
+                    {Object.entries(types).map(([v, t]) => (
+                      <option key={v} value={v}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </fieldset>
+          )}
+          {id && !remove && (
+            <p className="text-xs text-subtle">
+              {pit
+                ? "Changes to pit configuration do not modify previously saved daily readings."
+                : "Saved readings retain their original system name and type."}
+            </p>
+          )}
+          {(problem || error) && (
+            <p role="alert" className="text-destructive">
+              {problem || error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              disabled={busy}
+              variant="outline"
+              onClick={() => show(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={busy}
+              type="submit"
+              variant={remove ? "destructive" : "default"}
+            >
+              {busy ? "Saving…" : remove ? `Delete ${noun}` : `Save ${noun}`}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

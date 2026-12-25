@@ -78,7 +78,7 @@ export function numberLabel(index: number) {
 }
 function inspect(row: PumpDraft, index: number) {
   const { value, errors } = validatePump(row);
-  // Invalid speed cannot invalidate the cylinder's displacement.
+  // Invalid speed does not affect displacement per stroke.
   const physical =
     value ??
     validatePump({ ...row, model: null, spm: errors.spm ? null : row.spm })
@@ -119,11 +119,26 @@ export function preview(
   const report = routed.some((p) => !p.value)
     ? null
     : calculateReport({ ...snapshot, pumps }, pits);
+  const total = report?.pumpSystem?.totalFlowRateGpm ?? null;
+  const contributions = details.map((pump) => {
+    const flow = pump.row.routed
+      ? pump.value
+        ? (pump.output?.flowRateGpm ?? null)
+        : null
+      : 0;
+    const percent =
+      total !== null && total > 0 && flow !== null
+        ? (flow / total) * 100
+        : null;
+    return { pump, flow, percent };
+  });
   const strokes = new Map(
     routed.map((p, i) => [p.row.id, report?.bottomsUp?.pumpStrokes[i]]),
   );
   return {
     details,
+    total,
+    contributions,
     routed,
     report,
     strokes,

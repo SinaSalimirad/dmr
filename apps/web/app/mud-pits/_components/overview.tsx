@@ -1,29 +1,22 @@
-import { ArrowUpRight, Clock3, Layers, RefreshCw, Waves } from "lucide-react";
-import Link from "next/link";
+import { Container, Layers, RefreshCw, Waves } from "lucide-react";
+
 import { MetricSummary } from "@/components/common/engineering";
-import { fmt as formatNumber } from "@/lib/engineering-format";
+
 import { cn } from "@/lib/utils";
 import type { evaluate } from "../_lib/readings";
 import { fmt } from "../_lib/readings";
 import { card, header, title } from "./styles";
 
 type Results = ReturnType<typeof evaluate>;
-export function Summary({ inventory, report }: Results) {
-  const items = [
-    [Waves, "Active volume", inventory?.active, "bbl", "text-success"],
-    [Layers, "Reserve volume", inventory?.reserve, "bbl", "text-planned"],
-    [RefreshCw, "On loop", inventory?.loop, "bbl", "text-primary"],
-    [Clock3, "Total circulation", report?.tct.minutes, "min", "text-primary"],
-  ] as const;
+export function Summary({ inventory }: Results) {
   return (
     <MetricSummary
-      items={items.map(([icon, name, value, unit, color]) => [
-        icon,
-        name,
-        unit === "min" ? formatNumber(value) : fmt(value),
-        unit,
-        color,
-      ])}
+      items={[
+        [Waves, "Active volume", fmt(inventory?.active), "bbl"],
+        [RefreshCw, "On loop", fmt(inventory?.loop), "bbl"],
+        [Layers, "Reserve volume", fmt(inventory?.reserve), "bbl"],
+        [Container, "Free capacity", fmt(inventory?.free), "bbl"],
+      ]}
     />
   );
 }
@@ -31,8 +24,8 @@ export function Inventory({ inventory: i }: Pick<Results, "inventory">) {
   const slices = [
     ["Active", i?.active, "text-success"],
     ["Reserve", i?.reserve, "text-planned"],
-    ["Not mud", i?.other, "text-slate-400"],
-    ["Free space", i?.free, "text-[#e7edf5] dark:text-slate-600"],
+    ["Not mud", i?.other, "text-subtle"],
+    ["Free capacity", i?.free, "text-border"],
   ] as const;
   const capacity = i?.capacity;
   return (
@@ -41,43 +34,27 @@ export function Inventory({ inventory: i }: Pick<Results, "inventory">) {
         <h3 className={title}>Surface inventory</h3>
         <span className="text-subtle">{fmt(capacity)} bbl total capacity</span>
       </header>
-      <div className="flex flex-wrap items-center justify-evenly gap-6 px-6 pb-6">
-        <div className="relative size-44">
-          <svg
-            viewBox="0 0 120 120"
-            className="size-full -rotate-90 fill-none stroke-current stroke-[13]"
-          >
-            <title>Surface inventory by volume</title>
-            <circle cx="60" cy="60" r="51" className="text-muted" />
-            {capacity &&
-              i?.occupied != null &&
-              slices.map(([name, value, color], index) => {
-                if (!value) return null;
-                const before = slices
-                  .slice(0, index)
-                  .reduce((sum, s) => sum + (s[1] ?? 0), 0);
-                return (
-                  <circle
-                    key={name}
-                    cx="60"
-                    cy="60"
-                    r="51"
-                    pathLength={capacity}
-                    strokeDasharray={`${value} ${capacity}`}
-                    strokeDashoffset={-before}
-                    className={color}
-                  />
-                );
-              })}
-          </svg>
-          <div className="absolute inset-0 grid place-content-center text-center">
-            <strong className="text-2xl font-semibold">
-              {i?.used == null ? "—" : `${fmt(i.used, 1)}%`}
-            </strong>
-            <span className="text-xs text-subtle">Capacity used</span>
-          </div>
+      <div className="space-y-4 px-5 pb-4">
+        <div
+          className="flex h-3 overflow-hidden rounded-sm bg-muted"
+          role="img"
+          aria-label={
+            i?.used == null
+              ? "Capacity used unknown"
+              : `${fmt(i.used, 1)}% of capacity used`
+          }
+        >
+          {capacity &&
+            i?.occupied != null &&
+            slices.map(([name, value, color]) => (
+              <span
+                key={name}
+                className={cn("bg-current", color)}
+                style={{ flexGrow: value ?? 0 }}
+              />
+            ))}
         </div>
-        <dl className="w-full max-w-80 min-w-48 flex-1 space-y-4">
+        <dl className="space-y-2 text-xs">
           {slices.map(([name, value, color]) => (
             <div key={name} className="flex justify-between gap-4">
               <dt className="flex items-center gap-2">
@@ -89,76 +66,12 @@ export function Inventory({ inventory: i }: Pick<Results, "inventory">) {
               <dd className="font-medium">{fmt(value)} bbl</dd>
             </div>
           ))}
+          <div className="flex justify-between border-t pt-3 font-semibold">
+            <dt>Occupied</dt>
+            <dd>{fmt(i?.occupied)} bbl</dd>
+          </div>
         </dl>
       </div>
-    </article>
-  );
-}
-export function Loop({
-  inventory,
-  report,
-  details,
-  loading,
-  failed,
-}: Results & { loading: boolean; failed: boolean }) {
-  const lines = [
-    ["Active volume on loop", inventory?.loop],
-    ["Internal string volume", report?.drillString?.totalInternalVolumeBbl],
-    ["Annular volume", report?.totalAnnularVolumeBbl],
-    ["Circulating volume", report?.tct.volume],
-  ] as const;
-  const reason = loading
-    ? "Loading hydraulic inputs…"
-    : failed
-      ? "Could not load hydraulic inputs."
-      : !report
-        ? "Initialize hydraulics for this report date."
-        : report.pumpSystem?.totalFlowRateGpm === 0
-          ? "Total circulation time needs positive flow."
-          : report.tct.minutes === null
-            ? report.issues.find((i) => i.field !== "pits")?.message
-            : null;
-  return (
-    <article className={card}>
-      <header className={header}>
-        <h3 className={title}>Circulation loop</h3>
-        <span className="text-subtle">Reserve excluded</span>
-      </header>
-      <dl className="px-3">
-        {lines.map(([name, value], i) => (
-          <div
-            key={name}
-            className={cn(
-              "flex justify-between gap-3 px-2 py-2",
-              i === 3 &&
-                "mt-1 rounded-md bg-actual-surface py-3 font-semibold text-primary",
-            )}
-          >
-            <dt>{name}</dt>
-            <dd>{value == null ? "—" : `${formatNumber(value)} bbl`}</dd>
-          </div>
-        ))}
-      </dl>
-      <footer className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 text-xs text-subtle">
-        <div>
-          {details.some((d) => d.errors.in_loop) ? (
-            <p>
-              Confirm active pit routing for loop volume and circulation time.
-            </p>
-          ) : (
-            inventory?.loop == null && (
-              <p>Enter connected pit volumes to calculate circulation.</p>
-            )
-          )}
-          {reason && <p>{reason}</p>}
-        </div>
-        <Link
-          className="flex items-center gap-1 font-medium text-primary"
-          href="/hydraulics"
-        >
-          Hydraulics <ArrowUpRight size={14} />
-        </Link>
-      </footer>
     </article>
   );
 }

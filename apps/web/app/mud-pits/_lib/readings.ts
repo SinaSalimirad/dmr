@@ -13,6 +13,10 @@ import {
 } from "../../../components/common/data-grid/grid";
 import type { MudData } from "../_hooks/use-mud-pits";
 
+export type Panel = { id?: string; remove?: boolean } & (
+  | { kind: "system" }
+  | { kind: "pit"; systemId?: string }
+);
 export type System = MudData["systems"][number];
 export type Pit = MudData["pits"][number];
 type Snapshot = MudData["rows"][number];
@@ -54,6 +58,11 @@ export function initialRows(data: Pick<MudData, "pits" | "rows">) {
   return data.pits
     .filter((p) => !saved.size || saved.has(p.id))
     .map((p) => reading(p, saved.get(p.id)));
+}
+export function includePit(data: MudData, rows: Reading[], added: Reading) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  byId.set(added.id, added);
+  return data.pits.flatMap((p) => byId.get(p.id) ?? []);
 }
 export function effectiveSystem(row: Reading, system: System) {
   const old = row.old;
@@ -230,3 +239,50 @@ export function isConflict(status: number, message: string) {
     ].includes(message)
   );
 }
+
+export const unassigned = "unassigned";
+export function groupReadings(
+  rows: Reading[],
+  systems: System[],
+  details: ReturnType<typeof inspect>[],
+) {
+  const members = new Map<string, number[]>();
+  rows.forEach((row, index) => {
+    const id = row.system ?? unassigned;
+    const indices = members.get(id) ?? [];
+    indices.push(index);
+    members.set(id, indices);
+  });
+  const parents: (System | null)[] = [...systems];
+  parents.push(null);
+  return parents.map((system) => {
+    const id = system?.id ?? unassigned;
+    const indices = members.get(id) ?? [];
+    // One system ID can have multiple saved labels after configuration edits.
+    const labels = new Map<string, System>();
+    if (system) {
+      for (const index of indices) {
+        const saved = effectiveSystem(rows[index], system);
+        labels.set(JSON.stringify([saved.name, saved.type]), saved);
+      }
+      if (!indices.length) labels.set(id, system);
+    }
+    const identities = [...labels.values()];
+    const historical = identities.some(
+      (s) => s.name !== system?.name || s.type !== system.type,
+    );
+    const inventory = indices.some((i) => details[i].errors.capacity)
+      ? null
+      : surfaceInventory(indices.map((i) => details[i].observation));
+    return {
+      id,
+      system,
+      indices,
+      identities,
+      historical,
+      inventory,
+      name: identities.map((s) => s.name).join(" / ") || "Unassigned / Other",
+    };
+  });
+}
+export type Group = ReturnType<typeof groupReadings>[number];

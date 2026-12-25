@@ -22,6 +22,81 @@ import {
 export const heading =
   "relative h-12 border-b border-border bg-workspace p-1 text-center text-xs font-semibold text-foreground";
 export const groupHeading = cn(heading, "h-[34px] border-l");
+export function GridHeader({
+  title,
+  children,
+  busy,
+  dirty,
+  canSave,
+  save,
+  saveLabel = "Save",
+  discard,
+  canUndo,
+  canRedo,
+  undo,
+  redo,
+}: {
+  title: string;
+  children?: ReactNode;
+  busy: boolean;
+  dirty: boolean;
+  canSave: boolean;
+  save: () => Promise<unknown>;
+  saveLabel?: string;
+  discard: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  undo: () => void;
+  redo: () => void;
+}) {
+  return (
+    <header className={cardHeader}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className={cardTitle}>{title}</h3>
+        {dirty && <b className="text-xs text-primary">Unsaved preview</b>}
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {children}
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Undo"
+          title="Undo"
+          disabled={busy || !canUndo}
+          onClick={undo}
+        >
+          <Undo2 />
+        </Button>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Redo"
+          title="Redo"
+          disabled={busy || !canRedo}
+          onClick={redo}
+        >
+          <Redo2 />
+        </Button>
+        <Separator
+          orientation="vertical"
+          className="mx-2 h-6 w-px self-center bg-subtle/70"
+        />
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy || !dirty}
+          onClick={discard}
+        >
+          Discard
+        </Button>
+        <Button size="sm" disabled={busy || !canSave} onClick={save}>
+          {busy ? "Saving…" : saveLabel}
+        </Button>
+      </div>
+    </header>
+  );
+}
+
 export function EditableGrid<T extends { id: string }>({
   title,
   label,
@@ -164,69 +239,39 @@ export function EditableGrid<T extends { id: string }>({
         "[&_[data-slot=table-container]]:max-h-[49vh] [&_[data-slot=table-container]]:scroll-pt-[90px]",
       )}
     >
-      <header className={cardHeader}>
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className={cardTitle}>{title}</h3>
-          {dirty && <b className="text-xs text-primary">Unsaved preview</b>}
-        </div>
-        <div className="flex flex-wrap gap-1">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={`Delete selected ${selectedItem}s`}
-            title={`Delete selected ${selectedItem}s`}
-            disabled={!count}
-            onClick={removeSelected}
-          >
-            <Trash2 />
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={`Duplicate selected ${selectedItem}`}
-            title={`Duplicate selected ${selectedItem}`}
-            disabled={count !== 1}
-            onClick={duplicateSelected}
-          >
-            <Copy />
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Undo"
-            title="Undo"
-            disabled={busy || !stack.canUndo}
-            onClick={() => commit(stack.undo(rows), false)}
-          >
-            <Undo2 />
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Redo"
-            title="Redo"
-            disabled={busy || !stack.canRedo}
-            onClick={() => commit(stack.redo(rows), false)}
-          >
-            <Redo2 />
-          </Button>
-          <Separator
-            orientation="vertical"
-            className="mx-2 h-6 w-px self-center bg-subtle/70"
-          />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !dirty}
-            onClick={discard}
-          >
-            Discard
-          </Button>
-          <Button size="sm" disabled={busy || !canSave} onClick={save}>
-            {busy ? "Saving…" : "Save"}
-          </Button>
-        </div>
-      </header>
+      <GridHeader
+        title={title}
+        busy={busy}
+        dirty={dirty}
+        canSave={canSave}
+        save={save}
+        discard={discard}
+        canUndo={stack.canUndo}
+        canRedo={stack.canRedo}
+        undo={() => commit(stack.undo(rows), false)}
+        redo={() => commit(stack.redo(rows), false)}
+      >
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={`Delete selected ${selectedItem}s`}
+          title={`Delete selected ${selectedItem}s`}
+          disabled={!count}
+          onClick={removeSelected}
+        >
+          <Trash2 />
+        </Button>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={`Duplicate selected ${selectedItem}`}
+          title={`Duplicate selected ${selectedItem}`}
+          disabled={count !== 1}
+          onClick={duplicateSelected}
+        >
+          <Copy />
+        </Button>
+      </GridHeader>
       <Reorder.Group
         as="div"
         className="min-w-0"

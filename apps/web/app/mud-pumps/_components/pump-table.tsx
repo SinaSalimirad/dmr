@@ -4,7 +4,7 @@ import {
   type RowSelectionState,
   useReactTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, Copy, Ellipsis, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Ellipsis, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
   EditableCell,
@@ -35,13 +35,13 @@ import { columns, edit, move, type Pump, paste, remove } from "../_lib/pumps";
 
 const headings = [
   ...columns,
-  { id: "output", label: "Output", unit: "gal/stk" },
+  { id: "output", label: "Actual output", unit: "gal/stk" },
   { id: "flow", label: "Flow", unit: "gpm" },
   { id: "status", label: "Status", unit: "" },
   { id: "actions", label: "Actions", unit: "" },
 ];
 const check = "size-[15px] align-middle accent-primary";
-function Badge({ status }: { status: Pump["status"] }) {
+export function Badge({ status }: { status: Pump["status"] }) {
   const color =
     status === "Running"
       ? "bg-success/10 text-success"
@@ -113,7 +113,7 @@ export function PumpTable({ editor: e }: { editor: Editor }) {
     >
       <header className={header}>
         <h2 className={title}>Pump configuration</h2>
-        <div className="flex items-center gap-3 text-xs text-subtle">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-subtle">
           {e.dirty && (
             <span className="rounded-full bg-primary/10 px-3 py-1 font-medium text-primary">
               Unsaved preview
@@ -132,7 +132,9 @@ export function PumpTable({ editor: e }: { editor: Editor }) {
               Remove selected ({ids.length})
             </Button>
           )}
-          Triplex only
+          <Button onClick={() => e.add()} disabled={e.busy}>
+            <Plus /> Add pump
+          </Button>
         </div>
       </header>
       <Tooltip.Provider>
@@ -173,6 +175,8 @@ export function PumpTable({ editor: e }: { editor: Editor }) {
                   className={cn(
                     h.id === "model" && "pl-3 text-left!",
                     h.id === "output" && "border-l",
+                    (h.id === "output" || h.id === "flow") &&
+                      "bg-planned-surface text-planned",
                   )}
                 >
                   {h.label}
@@ -285,22 +289,16 @@ export function PumpTable({ editor: e }: { editor: Editor }) {
                           key === "model" ? p.name : String(row[key] ?? "—")
                         }
                         error={p.errors[key]}
-                        preview={(v) =>
-                          e.setLive(
-                            v === undefined
-                              ? undefined
-                              : edit(rows, r.index, key, v),
-                          )
-                        }
+                        preview={(v) => e.previewCell(r.index, key, v)}
                         change={(v) => commit(edit(rows, r.index, key, v))}
                         paste={(text) => apply(col, text)}
                       />
                     );
                   })}
-                  <td className="border-l text-primary">
+                  <td className="border-l bg-planned-surface/50 text-primary">
                     {fmt(p.output?.actualGallonsPerStroke, 4)}
                   </td>
-                  <td className="text-primary">
+                  <td className="bg-planned-surface/50 text-primary">
                     {fmt(p.output?.flowRateGpm)}
                     {!row.routed && !!p.output?.flowRateGpm && (
                       <small className="block text-subtle">Excluded</small>

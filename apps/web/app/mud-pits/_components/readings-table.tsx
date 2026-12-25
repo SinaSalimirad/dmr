@@ -1,10 +1,12 @@
+import { ChevronRight, Plus } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import {
-  getCoreRowModel,
-  type RowSelectionState,
-  useReactTable,
-} from "@tanstack/react-table";
-import { type RefObject, useState } from "react";
-import { EditableCell } from "@/components/common/data-grid/editable-cell";
+  GridHeader,
+  groupHeading,
+  heading,
+} from "@/components/common/data-grid/editable-grid";
+import { cardFooter, checkbox } from "@/components/common/engineering-styles";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -13,265 +15,255 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import {
-  columns,
-  effectiveSystem,
-  fmt,
-  type inspect,
-  type Pit,
-  pasteReadings,
-  type Reading,
-  reading,
-  type System,
-  update,
-} from "../_lib/readings";
-import { Fill, Routing, Status, SystemPicker } from "./cells";
-import { Actions, type Panel } from "./management";
-import { card, header, title } from "./styles";
+import type { Editor } from "../_hooks/use-mud-readings";
+import { fmt, includePit, reading, types } from "../_lib/readings";
+import { ConfigurationButtons } from "./management";
+import { AssignedPits, InventoryColumns } from "./pits-table";
+import { card, systemTone } from "./styles";
 
-const headings = [
-  { id: "name", label: "Pit name", unit: "" },
-  ...columns,
-  { id: "fill", label: "Fill level", unit: "%" },
-  { id: "mass", label: "Mass", unit: "t" },
-  { id: "actions", label: "Actions", unit: "" },
-];
-const check = "size-[15px] align-middle accent-primary";
-const badge = "rounded border border-border bg-background px-1.5 py-0.5";
-export function ReadingsTable({
-  rows,
-  systems,
-  details,
-  commit,
-  editing,
-  manage,
-  dirty,
-  message,
-  missing,
-}: {
-  rows: Reading[];
-  systems: System[];
-  details: ReturnType<typeof inspect>[];
-  commit: (rows: Reading[]) => void;
-  editing: RefObject<boolean>;
-  manage: (p: Panel) => void;
-  dirty: boolean;
-  message: (s: string) => void;
-  missing: Pit[];
-}) {
-  "use no memo";
-  const [selection, set] = useState<RowSelectionState>({});
-  const table = useReactTable({
-    data: rows,
-    columns: headings,
-    getRowId: (r) => r.id,
-    getCoreRowModel: getCoreRowModel(),
-    state: { rowSelection: selection },
-    onRowSelectionChange: set,
-  });
+const totals = ["capacity", "occupied", "active", "reserve", "loop"] as const;
+export function ReadingsTable({ e, errors }: { e: Editor; errors: number }) {
+  const reduced = useReducedMotion();
+  const { rows, dirty, manage, commit, data } = e;
+  const included = new Set(rows.map((r) => r.id));
+  const missing = data.pits.filter((p) => !included.has(p.id));
+  const visible = e.groups
+    .filter(e.isExpanded)
+    .flatMap((g) => g.indices.map((i) => rows[i]));
   const count = rows.filter((r) => r.status === "active" && r.in_loop).length;
   return (
     <article
       className={cn(
         card,
-        "**:data-[slot=table-container]:max-h-[50vh] **:data-[slot=table-container]:scroll-pt-14",
+        "[&_[data-slot=table-container]]:max-h-[49vh] [&_[data-slot=table-container]]:scroll-pt-[126px]",
       )}
     >
-      <header className={header}>
-        <h3 className={title}>Daily readings</h3>
-      </header>
-      <Table
-        aria-label="Daily readings"
-        className="min-w-292.5 table-fixed border-separate border-spacing-0 text-[13px]"
+      <GridHeader
+        title="Mud systems & assigned pits"
+        busy={e.busy}
+        dirty={dirty}
+        saveLabel="Save readings"
+        canSave={dirty && !!e.result.change && !e.conflict}
+        save={e.save}
+        discard={e.discard}
+        undo={() => e.undo()}
+        redo={() => e.undo(true)}
+        canUndo={e.canUndo}
+        canRedo={e.canRedo}
       >
-        <colgroup>
-          <col className="w-10" />
-          <col className="w-9" />
-          <col />
-          <col className="w-32" />
-          <col />
-          <col span={3} className="w-26" />
-          <col className="w-32" />
-          <col className="w-46" />
-          <col className="w-24" />
-          <col className="w-18" />
-        </colgroup>
-        <TableHeader className="sticky top-0 z-10 bg-workspace">
-          <TableRow className="[&>th]:h-12 [&>th]:border-y [&>th]:border-border [&>th]:text-center [&>th]:text-xs [&>th]:font-semibold">
-            <TableHead>
-              <input
-                type="checkbox"
-                className={check}
-                aria-label="Select all pits"
-                disabled={!rows.length}
-                checked={table.getIsAllRowsSelected()}
-                onChange={table.getToggleAllRowsSelectedHandler()}
-                ref={(n) => {
-                  if (n) n.indeterminate = table.getIsSomeRowsSelected();
-                }}
-              />
+        <ConfigurationButtons
+          kind={e.pit ? "pit" : "system"}
+          item={e.pit ?? e.group?.system}
+          disabled={dirty}
+          show={manage}
+        />
+      </GridHeader>
+      <Table
+        aria-label="Mud systems and assigned pits"
+        className="min-w-[972px] text-[13px] table-fixed border-separate border-spacing-0"
+      >
+        <InventoryColumns />
+        <TableHeader className="sticky top-0 z-3">
+          <TableRow>
+            <TableHead
+              rowSpan={2}
+              className={heading}
+              aria-label="Row number"
+            />
+            <TableHead
+              rowSpan={2}
+              className={heading}
+              aria-label="Select row"
+            />
+            <TableHead
+              rowSpan={2}
+              className={heading}
+              aria-label="Assigned pits"
+            />
+            <TableHead rowSpan={2} className={cn(heading, "pl-2 text-left")}>
+              Mud system
+              <span className="block text-[11px] font-normal text-subtle">
+                Pit name
+              </span>
             </TableHead>
-            <TableHead>#</TableHead>
-            {headings.map((h) => (
-              <TableHead
-                key={h.id}
-                className={cn(
-                  (h.id === "name" || h.id === "system") && "text-left! pl-3",
-                  h.id === "fill" && "border-l",
-                )}
-              >
-                {h.label}
-                <span className="block text-[11px] font-normal text-subtle">
-                  {h.unit}
-                </span>
-              </TableHead>
-            ))}
+            <TableHead
+              scope="colgroup"
+              colSpan={2}
+              className={cn(groupHeading, "bg-actual-surface text-primary")}
+            >
+              System configuration
+            </TableHead>
+            <TableHead
+              scope="colgroup"
+              colSpan={6}
+              className={cn(groupHeading, "bg-planned-surface text-planned")}
+            >
+              Calculated inventory
+            </TableHead>
+          </TableRow>
+          <TableRow>
+            <TableHead className={cn(heading, "border-l pl-2 text-left")}>
+              Type
+            </TableHead>
+            <TableHead className={heading}>Assigned pits</TableHead>
+            {["Capacity", "Volume", "Active", "Reserve", "On loop"].map(
+              (name, i) => (
+                <TableHead
+                  key={name}
+                  colSpan={i === 4 ? 2 : 1}
+                  className={cn(heading, i === 0 && "border-l")}
+                >
+                  {name}
+                  <span className="block text-[11px] font-normal text-subtle">
+                    bbl
+                  </span>
+                </TableHead>
+              ),
+            )}
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.map((r) => {
-            const row = r.original;
-            const { errors, level } = details[r.index];
-            const options = systems.map((s) => effectiveSystem(row, s));
-            const systemName = options.find((s) => s.id === row.system)?.name;
-            return (
-              <TableRow
-                key={r.id}
+        {e.groups.map((g, parentIndex) => {
+          const expanded = e.isExpanded(g);
+          const selected = !e.pit && e.group === g;
+          const select = () => e.select({ kind: "system", id: g.id });
+          return (
+            <TableBody key={g.id} className="relative">
+              <tr
+                onPointerDown={select}
+                data-selected={selected}
                 className={cn(
-                  "text-center [&>td]:h-12 [&>td]:border-b [&>td]:border-border",
-                  r.getIsSelected()
-                    ? "bg-actual-surface hover:bg-actual-surface"
-                    : "hover:bg-workspace",
+                  "relative cursor-pointer text-center [&>td]:h-12 [&>td]:border-b [&>td]:border-border",
+                  selected
+                    ? "bg-actual-surface"
+                    : "bg-background hover:bg-workspace",
                 )}
               >
+                <td className={selected ? "text-primary" : "text-subtle"}>
+                  {parentIndex + 1}
+                </td>
                 <td>
                   <input
                     type="checkbox"
-                    className={check}
-                    aria-label={`Select ${row.name}`}
-                    checked={r.getIsSelected()}
-                    onChange={r.getToggleSelectedHandler()}
+                    className={checkbox}
+                    aria-label={`Select ${g.name}`}
+                    checked={selected}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onChange={() => (selected ? e.select(undefined) : select())}
                   />
                 </td>
-                <td
-                  className={r.getIsSelected() ? "text-primary" : "text-subtle"}
-                >
-                  {r.index + 1}
-                </td>
-                <td
-                  title={row.name}
-                  className="truncate px-3 text-left font-medium"
-                >
-                  {row.name}
-                </td>
-                {columns.map((column, col) => {
-                  const key = column.id;
-                  const change = (value: string | null) => {
-                    const next = { ...row };
-                    update(next, key, value);
-                    commit(rows.map((p) => (p.id === row.id ? next : p)));
-                  };
-                  return (
-                    <EditableCell
-                      key={key}
-                      row={row}
-                      column={column}
-                      index={r.index}
-                      col={col}
-                      width={columns.length}
-                      editing={editing}
-                      change={change}
-                      display={
-                        key === "status" ? (
-                          <Status status={row.status} />
-                        ) : key === "capacity" ? (
-                          fmt(row.capacity, 4)
-                        ) : key === "in_loop" ? (
-                          "Off"
-                        ) : (
-                          String(row[key] ?? "—")
-                        )
-                      }
-                      copyValue={
-                        key === "system"
-                          ? (systemName ?? "")
-                          : key === "capacity"
-                            ? String(row.capacity)
-                            : key === "in_loop" && row.status !== "active"
-                              ? ""
-                              : undefined
-                      }
-                      className={cn(
-                        "px-1",
-                        key === "system" && "text-left",
-                        key === "capacity" && "text-subtle",
-                        key === "in_loop" &&
-                          row.status !== "active" &&
-                          "text-subtle",
-                      )}
-                      control={
-                        key === "system"
-                          ? (open, setOpen, search) => (
-                              <SystemPicker
-                                {...{
-                                  row,
-                                  options,
-                                  open,
-                                  setOpen,
-                                  search,
-                                  change,
-                                }}
-                                create={
-                                  dirty
-                                    ? undefined
-                                    : () => manage({ kind: "system" })
-                                }
-                              />
-                            )
-                          : key === "in_loop"
-                            ? (open, setOpen) => (
-                                <Routing {...{ row, open, setOpen, change }} />
-                              )
-                            : undefined
-                      }
-                      error={dirty || row.old ? errors[key] : undefined}
-                      paste={(text) => {
-                        try {
-                          commit(
-                            pasteReadings(rows, systems, r.index, col, text),
-                          );
-                          return true;
-                        } catch (e) {
-                          message(
-                            e instanceof Error ? e.message : "Paste failed.",
-                          );
-                          return false;
-                        }
-                      }}
-                    />
-                  );
-                })}
-                <td className="border-l">
-                  <Fill row={row} level={level} />
-                </td>
-                <td className="text-primary">{fmt(level?.tonnes)}</td>
                 <td>
-                  <Actions
-                    kind="pit"
-                    name={row.name}
-                    id={row.id}
-                    show={manage}
-                    disabled={dirty}
-                  />
+                  <button
+                    type="button"
+                    className="align-middle text-primary"
+                    aria-label={`Toggle pits for ${g.name}`}
+                    aria-expanded={expanded}
+                    aria-controls={expanded ? `pits-${g.id}` : undefined}
+                    onClick={() => e.toggle(g)}
+                  >
+                    <ChevronRight
+                      size={16}
+                      className={cn(
+                        "motion-safe:transition-transform",
+                        expanded && "rotate-90",
+                      )}
+                    />
+                  </button>
                 </td>
-              </TableRow>
-            );
-          })}
-        </TableBody>
+                <td className="pl-2 text-left">
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={select}
+                    className="block w-full truncate pr-2 text-left"
+                    title={g.name}
+                  >
+                    <span
+                      className={cn(
+                        "mr-2 inline-block size-2 rounded-full bg-current",
+                        systemTone(
+                          data.systems.findIndex((s) => s.id === g.id),
+                        ),
+                      )}
+                    />
+                    {g.name}
+                  </button>
+                  {g.historical && g.system && (
+                    <span className="block whitespace-normal text-[11px] text-subtle wrap-anywhere">
+                      Now {g.system.name} · {types[g.system.type]}
+                    </span>
+                  )}
+                </td>
+                <td className="border-l pl-2 text-left">
+                  {g.identities.map((s) => types[s.type]).join(" / ") || "—"}
+                </td>
+                <td>{g.indices.length}</td>
+                {totals.map((k) => (
+                  <td
+                    key={k}
+                    colSpan={k === "loop" ? 2 : 1}
+                    className={cn(
+                      "bg-planned/4 text-primary",
+                      k === "capacity" && "border-l",
+                    )}
+                  >
+                    {fmt(g.inventory?.[k])}
+                  </td>
+                ))}
+              </tr>
+              {expanded && (
+                <tr>
+                  <td className="p-0" colSpan={12}>
+                    <motion.div
+                      id={`pits-${g.id}`}
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      transition={{
+                        duration: reduced ? 0 : 0.18,
+                        ease: "easeOut",
+                      }}
+                      className="overflow-clip"
+                    >
+                      {g.indices.length ? (
+                        <AssignedPits
+                          e={e}
+                          group={g}
+                          visible={visible}
+                          parentIndex={parentIndex}
+                        />
+                      ) : (
+                        <p className="bg-workspace px-10 py-3 text-xs text-subtle">
+                          No assigned pits.
+                        </p>
+                      )}
+                      <div className="flex items-center gap-2 border-b border-border bg-workspace/60 py-1 pl-10">
+                        <Button
+                          size="xs"
+                          disabled={dirty}
+                          aria-label={`Add pit to ${g.name}`}
+                          variant="ghost"
+                          className="text-xs text-primary"
+                          onClick={() =>
+                            manage({
+                              kind: "pit",
+                              systemId: g.system?.id,
+                            })
+                          }
+                        >
+                          <Plus />
+                          Add pit
+                        </Button>
+                      </div>
+                    </motion.div>
+                  </td>
+                </tr>
+              )}
+            </TableBody>
+          );
+        })}
       </Table>
-      {!rows.length && (
-        <p className="p-8 text-center text-subtle">
-          No pits yet. Add a physical pit to start daily readings.
+      {!rows.length && !missing.length && (
+        <p className="px-5 pt-4 text-subtle">
+          Expand a system or Unassigned / Other to add a pit.
         </p>
       )}
       {missing.length > 0 && (
@@ -282,14 +274,17 @@ export function ReadingsTable({
               <button
                 type="button"
                 className="text-primary"
-                onClick={() => commit([...rows, reading(p)])}
+                onClick={() => {
+                  const added = reading(p);
+                  commit(includePit(data, rows, added));
+                  e.reveal(added);
+                }}
               >
                 + Include {p.name}
               </button>{" "}
-              <Actions
+              <ConfigurationButtons
                 kind="pit"
-                name={p.name}
-                id={p.id}
+                item={p}
                 show={manage}
                 disabled={dirty}
               />
@@ -297,13 +292,38 @@ export function ReadingsTable({
           ))}
         </div>
       )}
-      <footer className="flex flex-wrap justify-between gap-2 px-5 py-3.5 text-xs text-subtle">
+      <div className="flex flex-wrap items-center">
+        <button
+          type="button"
+          disabled={dirty}
+          onClick={() => manage({ kind: "system" })}
+          className="flex w-full items-center gap-2 px-5 py-4 font-medium text-primary enabled:hover:bg-workspace disabled:opacity-50"
+        >
+          <Plus size={16} />
+          Add system
+        </button>
+        {dirty && (
+          <span className="px-5 text-xs text-subtle">
+            Save or discard before editing configuration.
+          </span>
+        )}
+      </div>
+      <footer className={cardFooter}>
         <span>
-          {rows.length} pit{rows.length === 1 ? "" : "s"} · {count} on loop
+          {data.systems.length}{" "}
+          {data.systems.length === 1 ? "system" : "systems"} · {rows.length}{" "}
+          {rows.length === 1 ? "pit" : "pits"}
         </span>
+        {errors > 0 && (
+          <span role="alert" className="text-destructive">
+            {errors} {errors === 1 ? "error" : "errors"}
+          </span>
+        )}
         <span>
-          <kbd className={badge}>Tab</kbd> Next cell　
-          <kbd className={badge}>Enter</kbd> Next row
+          On loop{" "}
+          <b className="text-foreground">
+            {count} {count === 1 ? "pit" : "pits"}
+          </b>
         </span>
       </footer>
     </article>

@@ -32,7 +32,10 @@ export function MudPitsWorkspace() {
           </Button>
         </p>
       )}
-      <MudPitsEditor key={date} data={query.data} />
+      <MudPitsEditor
+        key={JSON.stringify([query.data.wellId, date])}
+        data={query.data}
+      />
     </>
   );
 }

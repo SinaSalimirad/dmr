@@ -1,4 +1,5 @@
 import type { PumpDraft } from "@dmr/calculations";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import { focusCell } from "@/components/common/data-grid/editable-cell";
 import { history } from "@/components/common/data-grid/grid";
@@ -9,9 +10,10 @@ import {
   useSaveHydraulics,
 } from "@/hooks/use-hydraulics";
 import { useReportDateGuard } from "@/hooks/use-report-date";
-import { changed, insert, preview } from "../_lib/pumps";
+import { changed, edit, insert, preview } from "../_lib/pumps";
 
 export type PumpDay = Day & { snapshot: NonNullable<Day["snapshot"]> };
+type CellEdit = { index: number; key: keyof PumpDraft; text: string };
 type Draft = { day: PumpDay; rows: PumpDraft[] };
 // Retain the original revision when navigating away from a dirty date.
 const drafts = new Map<string, Draft>();
@@ -26,10 +28,14 @@ export function hasConflict(
 export function usePumpEditor(latest: PumpDay) {
   const key = JSON.stringify([latest.wellId, latest.date]);
   const [day, setDay] = useState(() => drafts.get(key)?.day ?? latest);
-  const [rows, setRows] = useState<PumpDraft[]>(
-    () => drafts.get(key)?.rows ?? day.snapshot.pumps,
-  );
-  const [live, setLive] = useState<PumpDraft[]>();
+  const defaultValues: { rows: PumpDraft[]; cell: CellEdit | null } = {
+    rows: drafts.get(key)?.rows ?? day.snapshot.pumps,
+    cell: null,
+  };
+  const form = useForm({ defaultValues });
+  const { rows, cell } = useStore(form.store, (state) => state.values);
+  // Only the active cell is provisional until the grid commits or cancels it.
+  const current = cell ? edit(rows, cell.index, cell.key, cell.text) : rows;
   const [stack] = useState(() => history<PumpDraft[]>());
   const [notice, message] = useState("");
   const [active, select] = useState<string>();
@@ -37,12 +43,12 @@ export function usePumpEditor(latest: PumpDay) {
   const mutation = useSaveHydraulics(day);
   const [reloading, setReloading] = useState(false);
   const busy = mutation.isPending || reloading;
-  const result = preview(live ?? rows, day.snapshot, day.rows);
+  const result = preview(current, day.snapshot, day.rows);
   const selected =
     result.details.find((p) => p.row.id === active) ??
     result.routed[0] ??
     result.details[0];
-  const dirty = changed(live ?? rows, day.snapshot.pumps);
+  const dirty = changed(current, day.snapshot.pumps);
   const conflict =
     !mutation.isPending &&
     hasConflict(day.revision, latest.revision, mutation.error);
@@ -51,8 +57,7 @@ export function usePumpEditor(latest: PumpDay) {
   function reset(next: PumpDay) {
     drafts.delete(key);
     setDay(next);
-    setRows(next.snapshot.pumps);
-    setLive(undefined);
+    form.reset({ rows: next.snapshot.pumps, cell: null });
     stack.clear();
     mutation.reset();
     message("");
@@ -61,7 +66,7 @@ export function usePumpEditor(latest: PumpDay) {
     if (busy || rows === next) return;
     if (record) stack.record(rows);
     if (!conflict) mutation.reset();
-    setRows(next);
+    form.setFieldValue("rows", next);
     if (!changed(next, day.snapshot.pumps)) drafts.delete(key);
     else drafts.set(key, { day, rows: next });
     message("");
@@ -116,7 +121,12 @@ export function usePumpEditor(latest: PumpDay) {
     save,
     reset,
     error: mutation.error,
-    setLive,
+    previewCell(index: number, key: keyof PumpDraft, text?: string) {
+      form.setFieldValue(
+        "cell",
+        text === undefined ? null : { index, key, text },
+      );
+    },
   };
 }
 export type Editor = ReturnType<typeof usePumpEditor>;
