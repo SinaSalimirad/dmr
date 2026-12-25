@@ -9,35 +9,29 @@ import {
   useSaveHydraulics,
 } from "@/hooks/use-hydraulics";
 import { useReportDateGuard } from "@/hooks/use-report-date";
-import {
-  changed,
-  type Draft,
-  initialDraft,
-  preview,
-  syncChange,
-} from "../_lib/operating";
+import { changed, type Draft, initialDraft, preview } from "../_lib/operating";
 
-export type ReportDay = Day & { snapshot: NonNullable<Day["snapshot"]> };
+export type ReportDay = Day;
 export function useOperatingEditor(latest: ReportDay) {
   const [day, setDay] = useState(latest);
-  const form = useForm({ defaultValues: initialDraft(day.snapshot) });
+  const form = useForm({ defaultValues: initialDraft(day.inputs) });
   const draft = useStore(form.store, (state) => state.values);
   const [stack] = useState(() => history<Draft>());
   const [notice, setNotice] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const mutation = useSaveHydraulics(day);
   const busy = mutation.isPending || refreshing;
-  const dirty = changed(draft, day.snapshot);
+  const dirty = changed(draft, day.inputs);
   const conflict =
     !mutation.isPending &&
     (latest.revision !== day.revision ||
       mutation.error instanceof HydraulicConflict);
-  const result = preview(draft, day.snapshot, day.rows);
+  const result = preview(draft, day.inputs, day.rows);
   const canSave = dirty && !!result.change && !busy && !conflict;
 
   function reset(next: ReportDay) {
     setDay(next);
-    form.reset(initialDraft(next.snapshot));
+    form.reset(initialDraft(next.inputs));
     stack.clear();
     mutation.reset();
     setNotice("");
@@ -59,11 +53,8 @@ export function useOperatingEditor(latest: ReportDay) {
     if (!change || busy || conflict) return false;
     try {
       const next = await mutation.mutateAsync(change);
-      if (!next.snapshot) return false;
-      reset({ ...next, snapshot: next.snapshot });
-      setNotice(
-        change.area === "geometry" ? "Geometry synced." : "Changes saved.",
-      );
+      reset(next);
+      setNotice("Changes saved.");
       return true;
     } catch {
       return false;
@@ -123,7 +114,6 @@ export function useOperatingEditor(latest: ReportDay) {
     error: mutation.error,
     reset,
     setRefreshing,
-    sync: (confirmed: boolean) => submit(syncChange(dirty, confirmed)),
   };
 }
 export type OperatingEditor = ReturnType<typeof useOperatingEditor>;

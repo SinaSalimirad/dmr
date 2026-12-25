@@ -22,8 +22,7 @@ export function Editor({
     e.setReloading(true);
     try {
       const response = await reload();
-      if (response.isSuccess && response.data?.snapshot)
-        e.reset({ ...response.data, snapshot: response.data.snapshot });
+      if (response.isSuccess && response.data) e.reset(response.data);
     } finally {
       e.setReloading(false);
     }

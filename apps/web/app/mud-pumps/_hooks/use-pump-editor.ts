@@ -12,7 +12,7 @@ import {
 import { useReportDateGuard } from "@/hooks/use-report-date";
 import { changed, edit, insert, preview } from "../_lib/pumps";
 
-export type PumpDay = Day & { snapshot: NonNullable<Day["snapshot"]> };
+export type PumpDay = Day;
 type CellEdit = { index: number; key: keyof PumpDraft; text: string };
 type Draft = { day: PumpDay; rows: PumpDraft[] };
 // Retain the original revision when navigating away from a dirty date.
@@ -29,7 +29,7 @@ export function usePumpEditor(latest: PumpDay) {
   const key = JSON.stringify([latest.wellId, latest.date]);
   const [day, setDay] = useState(() => drafts.get(key)?.day ?? latest);
   const defaultValues: { rows: PumpDraft[]; cell: CellEdit | null } = {
-    rows: drafts.get(key)?.rows ?? day.snapshot.pumps,
+    rows: drafts.get(key)?.rows ?? day.inputs.pumps,
     cell: null,
   };
   const form = useForm({ defaultValues });
@@ -43,12 +43,12 @@ export function usePumpEditor(latest: PumpDay) {
   const mutation = useSaveHydraulics(day);
   const [reloading, setReloading] = useState(false);
   const busy = mutation.isPending || reloading;
-  const result = preview(current, day.snapshot, day.rows);
+  const result = preview(current, day.inputs, day.rows);
   const selected =
     result.details.find((p) => p.row.id === active) ??
     result.routed[0] ??
     result.details[0];
-  const dirty = changed(current, day.snapshot.pumps);
+  const dirty = changed(current, day.inputs.pumps);
   const conflict =
     !mutation.isPending &&
     hasConflict(day.revision, latest.revision, mutation.error);
@@ -57,7 +57,7 @@ export function usePumpEditor(latest: PumpDay) {
   function reset(next: PumpDay) {
     drafts.delete(key);
     setDay(next);
-    form.reset({ rows: next.snapshot.pumps, cell: null });
+    form.reset({ rows: next.inputs.pumps, cell: null });
     stack.clear();
     mutation.reset();
     message("");
@@ -67,7 +67,7 @@ export function usePumpEditor(latest: PumpDay) {
     if (record) stack.record(rows);
     if (!conflict) mutation.reset();
     form.setFieldValue("rows", next);
-    if (!changed(next, day.snapshot.pumps)) drafts.delete(key);
+    if (!changed(next, day.inputs.pumps)) drafts.delete(key);
     else drafts.set(key, { day, rows: next });
     message("");
   }
@@ -87,8 +87,7 @@ export function usePumpEditor(latest: PumpDay) {
         area: "pumps",
         rows: result.pumps,
       });
-      if (!next.snapshot) return false;
-      reset({ ...next, snapshot: next.snapshot });
+      reset(next);
       message("Changes saved.");
       return true;
     } catch {

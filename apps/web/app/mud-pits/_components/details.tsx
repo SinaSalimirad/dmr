@@ -49,11 +49,7 @@ export function Details({ e }: { e: Editor }) {
             : "System & pit details"}
         </h2>
         <span className="text-xs text-subtle">
-          {e.dirty
-            ? "Unsaved preview"
-            : e.data.rows.length
-              ? "Daily snapshot"
-              : e.data.date}
+          {e.dirty ? "Unsaved preview" : e.data.date}
         </span>
       </header>
       {!group && (
@@ -73,7 +69,7 @@ export function Details({ e }: { e: Editor }) {
       </dl>
       {e.result.details.map(
         ({ errors }, index) =>
-          (e.dirty || e.rows[index].old) &&
+          ((e.dirty && !e.system) || e.rows[index].old) &&
           Object.keys(errors).length > 0 && (
             <button
               type="button"

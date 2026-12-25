@@ -1,3 +1,4 @@
+import { mudChange } from "@dmr/validations/mud";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import { focusCell } from "@/components/common/data-grid/editable-cell";
@@ -11,25 +12,35 @@ import {
   groupReadings,
   includePit,
   initialRows,
+  newSystem,
   type Panel,
   type Reading,
   reading,
+  type SystemFields,
   unassigned,
 } from "../_lib/readings";
 import { type MudData, RevisionConflict, useSaveMudPits } from "./use-mud-pits";
 
 // Keep the original revision with unsaved edits across client-side navigation.
-const drafts = new Map<string, { data: MudData; rows: Reading[] }>();
+const drafts = new Map<
+  string,
+  { data: MudData; rows: Reading[]; system?: SystemFields }
+>();
 export function useMudReadings(latest: MudData) {
   const key = JSON.stringify([latest.wellId, latest.date]);
   const [data, setData] = useState(() => drafts.get(key)?.data ?? latest);
   type Cell = { id: string; key: "volume" | "weight"; value: string };
-  const [initial] = useState<{ rows: Reading[]; cell: Cell | null }>(() => ({
+  const [initial] = useState<{
+    rows: Reading[];
+    cell: Cell | null;
+    system: SystemFields | null;
+  }>(() => ({
     rows: drafts.get(key)?.rows ?? initialRows(data),
     cell: null,
+    system: drafts.get(key)?.system ?? null,
   }));
   const form = useForm({ defaultValues: initial });
-  const { rows, cell } = useStore(form.store, (state) => state.values);
+  const { rows, cell, system } = useStore(form.store, (state) => state.values);
   const current = cell
     ? rows.map((row) =>
         row.id === cell.id
@@ -41,7 +52,9 @@ export function useMudReadings(latest: MudData) {
     form.setFieldValue("cell", value === undefined ? null : { id, key, value });
   }
   type Selection = { kind: "system" | "pit"; id: string };
-  const [selection, select] = useState<Selection>();
+  const [selection, select] = useState<Selection | undefined>(() =>
+    initial.system ? { kind: "system", id: initial.system.id } : undefined,
+  );
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [stack] = useState(() => history<Reading[]>());
   const [notice, message] = useState("");
@@ -62,7 +75,22 @@ export function useMudReadings(latest: MudData) {
       );
     });
   const result = evaluate(current, data.systems);
-  const groups = groupReadings(current, data.systems, result.details);
+  const stored = system && data.systems.find((s) => s.id === system.id);
+  const systems = !system
+    ? data.systems
+    : stored
+      ? data.systems.map((s) => (s.id === system.id ? system : s))
+      : [...data.systems, system];
+  const groups = groupReadings(current, systems, result.details);
+  const systemError =
+    system && (!system.name.trim() || system.name.trim().length > 128)
+      ? "Enter a name of up to 128 characters."
+      : system &&
+          data.systems.some(
+            (s) => s.id !== system.id && s.name === system.name.trim(),
+          )
+        ? "This name already exists."
+        : undefined;
   const pit =
     selection?.kind === "pit"
       ? current.find((r) => r.id === selection.id)
@@ -70,8 +98,7 @@ export function useMudReadings(latest: MudData) {
   const group = groups.find(
     (g) => g.id === (pit ? (pit.system ?? unassigned) : selection?.id),
   );
-  const isExpanded = (g: Group) =>
-    expanded[g.id] ?? (g.indices.length > 0 || !data.systems.length);
+  const isExpanded = (g: Group) => expanded[g.id] ?? g.id === groups[0]?.id;
   function toggle(g: Group) {
     select({ kind: "system", id: g.id });
     setExpanded({ ...expanded, [g.id]: !isExpanded(g) });
@@ -88,12 +115,12 @@ export function useMudReadings(latest: MudData) {
     commit(rows.map((r) => (r.id === id ? next : r)));
     reveal(next);
   }
-  const dirty = !isOriginal(current);
+  const dirty = !!system || !isOriginal(current);
   function reset(next: MudData) {
     setData(next);
     // Keep the mount-time defaults stable when TanStack updates its options.
     form.reset(
-      { rows: initialRows(next), cell: null },
+      { rows: initialRows(next), cell: null, system: null },
       { keepDefaultValues: true },
     );
     stack.clear();
@@ -103,8 +130,7 @@ export function useMudReadings(latest: MudData) {
   }
   function saved(next: MudData) {
     reset(next);
-    if (!panel || panel.id) return;
-    if (panel.kind === "system") {
+    if (system && !stored) {
       const created = next.systems.find(
         (s) => !data.systems.some((old) => old.id === s.id),
       );
@@ -114,6 +140,7 @@ export function useMudReadings(latest: MudData) {
       }
       return;
     }
+    if (panel?.kind !== "pit" || panel.id) return;
     const created = next.pits.find(
       (p) => !data.pits.some((old) => old.id === p.id),
     );
@@ -147,14 +174,37 @@ export function useMudReadings(latest: MudData) {
   const conflict =
     mutation.error instanceof RevisionConflict ||
     data.revision !== latest.revision;
+  function editSystem(next: SystemFields) {
+    if (busy || panel || (dirty && system?.id !== next.id)) return;
+    if (!conflict) mutation.reset();
+    message("");
+    drafts.set(key, { data, rows, system: next });
+    form.setFieldValue("system", next);
+    select({ kind: "system", id: next.id });
+  }
   function manage(p: Panel | null) {
-    if (busy || (dirty && p)) return;
+    if (busy || (p && (dirty || panel))) return;
+    if (p?.kind === "system" && !p.remove) {
+      const next = p.id
+        ? data.systems.find((s) => s.id === p.id)
+        : newSystem(data.systems);
+      if (!next) return;
+      editSystem(next);
+      if (!p.id) setExpanded((prev) => ({ ...prev, [next.id]: true }));
+      requestAnimationFrame(() => focusCell(next.id));
+      return;
+    }
+    if (p?.kind === "pit" && p.id) {
+      const row = rows.find((r) => r.id === p.id);
+      if (row)
+        setExpanded((prev) => ({ ...prev, [row.system ?? unassigned]: true }));
+    }
     if (!conflict) mutation.reset();
     message("");
     setPanel(p);
   }
   function commit(next: Reading[], record = true) {
-    if (busy || next === rows) return;
+    if (busy || panel || system || next === rows) return;
     if (record) stack.record(rows);
     if (!conflict) mutation.reset();
     if (isOriginal(next)) drafts.delete(key);
@@ -170,12 +220,22 @@ export function useMudReadings(latest: MudData) {
     message("");
   }
   function undo(redo = false) {
+    if (system) return;
     commit(redo ? stack.redo(rows) : stack.undo(rows), false);
   }
   async function save() {
-    if (!dirty || busy || conflict || !result.change) return false;
+    if (!dirty || busy || conflict || panel || systemError) return false;
+    const change = system
+      ? mudChange.safeParse({
+          action: "system",
+          id: stored?.id,
+          name: system.name,
+          type: system.type,
+        }).data
+      : result.change;
+    if (!change) return false;
     try {
-      await mutation.mutateAsync(result.change);
+      await mutation.mutateAsync(change);
       return true;
     } catch {
       return false;
@@ -184,6 +244,7 @@ export function useMudReadings(latest: MudData) {
   function discard() {
     mutation.reset();
     reset(latest);
+    select(undefined);
     setExpanded({});
   }
   useReportDateGuard({ dirty, busy: busy || !!panel, save, discard });
@@ -198,7 +259,14 @@ export function useMudReadings(latest: MudData) {
       reset(latest);
     }
   });
-  useGridShortcuts({ editing, busy, dirty, save, undo, blocked: !!panel });
+  useGridShortcuts({
+    editing,
+    busy,
+    dirty: dirty || !!panel,
+    save,
+    undo,
+    blocked: !!panel,
+  });
   return {
     rows,
     data,
@@ -211,8 +279,12 @@ export function useMudReadings(latest: MudData) {
     save,
     undo,
     discard,
-    canUndo: stack.canUndo,
-    canRedo: stack.canRedo,
+    system,
+    systems,
+    systemError,
+    editSystem,
+    canUndo: !system && stack.canUndo,
+    canRedo: !system && stack.canRedo,
     manage,
     panel,
     mutation,

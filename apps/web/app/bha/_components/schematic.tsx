@@ -13,7 +13,7 @@ export function AssemblySchematic({ e }: { e: Editor }) {
   const [lastValid, setLastValid] = useState(
     () =>
       e.committedAssembly ??
-      calculateBha(e.day.snapshot.bha, e.day.snapshot.operating.bit_depth),
+      calculateBha(e.day.inputs.bha, e.day.inputs.operating.bit_depth),
   );
   useEffect(() => {
     if (e.committedAssembly) setLastValid(e.committedAssembly);

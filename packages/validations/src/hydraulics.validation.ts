@@ -84,10 +84,6 @@ export const hydraulicRequest = z.strictObject({
   date: mudDate,
   revision: z.string().length(64),
   change: z.discriminatedUnion("area", [
-    z.strictObject({
-      area: z.literal("initialize"),
-      source: mudDate.nullable(),
-    }),
     z.strictObject({ area: z.literal("geometry") }),
     z.strictObject({ area: z.literal("bha"), rows: bha }),
     z.strictObject({ area: z.literal("pumps"), rows: pumps }),

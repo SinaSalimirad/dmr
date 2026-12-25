@@ -13,7 +13,7 @@ import {
   fmt,
   type inspect,
   type Reading,
-  type System,
+  type SystemFields,
   types,
   unassigned,
 } from "../_lib/readings";
@@ -85,7 +85,7 @@ export function Routing({ row, open, setOpen, change }: Control) {
     </Select>
   );
 }
-type SystemOption = System & { current?: System };
+type SystemOption = SystemFields & { current?: SystemFields };
 export function SystemSelect({
   open,
   setOpen,
@@ -139,20 +139,8 @@ export function Fill({
   const detail = `${row.volume} of ${fmt(row.capacity, 4)} bbl · ${fmt(level.free, 4)} bbl available · ${fmt(level.fill)}% full`;
   return (
     <Tooltip.Root>
-      <Tooltip.Trigger
-        aria-label={detail}
-        className="mx-auto flex items-center gap-2 text-primary"
-      >
-        <span className="h-2 w-5 overflow-hidden rounded-full bg-muted">
-          <span
-            className={cn(
-              "block h-full rounded-full bg-current",
-              tone[row.status],
-            )}
-            style={{ width: `${level.fill}%` }}
-          />
-        </span>
-        <span className="w-11 text-right">{fmt(level.fill, 1)}%</span>
+      <Tooltip.Trigger aria-label={detail}>
+        {fmt(level.fill, 1)}%
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Positioner className="z-50" sideOffset={6}>

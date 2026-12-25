@@ -5,11 +5,7 @@ import { Editor } from "./_components/editor";
 export default function Page() {
   return (
     <WellWorkspace>
-      <EquipmentWorkspace
-        allowDraft
-        Editor={Editor}
-        title="Bottom hole assembly"
-      />
+      <EquipmentWorkspace Editor={Editor} title="Bottom hole assembly" />
     </WellWorkspace>
   );
 }

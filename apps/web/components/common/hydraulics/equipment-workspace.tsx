@@ -1,6 +1,5 @@
 "use client";
 import type { ComponentType } from "react";
-import { Initialize } from "@/app/hydraulics/_components/initialize";
 import { Button } from "@/components/ui/button";
 import type { Day } from "@/hooks/use-hydraulics";
 import { useEquipment } from "@/hooks/use-hydraulics";
@@ -9,22 +8,19 @@ import { LoadingWorkspace } from "../engineering";
 import { workspace } from "../engineering-styles";
 
 type EditorProps = {
-  latest: Day & { snapshot: NonNullable<Day["snapshot"]> };
+  latest: Day;
   reload: () => Promise<{ data?: Day; isSuccess: boolean }>;
 };
 export function EquipmentWorkspace({
   title,
   Editor,
-  allowDraft = false,
 }: {
   title: string;
-  allowDraft?: boolean;
   Editor: ComponentType<EditorProps>;
 }) {
   const [date] = useReportDate();
   const query = useEquipment(date);
   const day = query.data?.date === date ? query.data : undefined;
-  const snapshot = day?.snapshot ?? (allowDraft ? day?.initialSnapshot : null);
   return (
     <div className={workspace}>
       {(query.error || query.isPaused) && (
@@ -35,10 +31,10 @@ export function EquipmentWorkspace({
           </Button>
         </p>
       )}
-      {day && snapshot ? (
+      {day ? (
         <Editor
           key={JSON.stringify([day.wellId, date])}
-          latest={{ ...day, snapshot }}
+          latest={day}
           reload={() => query.refetch()}
         />
       ) : (
@@ -47,13 +43,8 @@ export function EquipmentWorkspace({
             <h1 className="text-[28px] font-semibold tracking-tight">
               {title}
             </h1>
-            <span>{day?.well}</span>
           </header>
-          {day ? (
-            <Initialize key={date} day={day} />
-          ) : (
-            !query.error && !query.isPaused && <LoadingWorkspace />
-          )}
+          {!query.error && !query.isPaused && <LoadingWorkspace />}
         </>
       )}
     </div>

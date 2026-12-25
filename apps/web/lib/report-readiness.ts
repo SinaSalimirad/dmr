@@ -50,7 +50,7 @@ function wellbore({ sections, operating }: Snapshot, report: Report) {
     return check(
       "No actual sections",
       "Not configured",
-      "Enter actual sections and update the dated geometry in Hydraulics.",
+      "Enter actual sections in Wellbore.",
     );
   const summary = `${actual.length} section${actual.length === 1 ? "" : "s"} · ${md(operating.total_depth)} ft TD`;
   if (
@@ -214,9 +214,9 @@ function pits({ rows, report }: OverviewData) {
 export function reportReadiness(data: OverviewData) {
   const { snapshot, report } = data;
   const missing = check(
-    "No hydraulic snapshot",
+    "No hydraulic inputs",
     "Not configured",
-    "Initialize this date in Hydraulics.",
+    "Check the hydraulic inputs.",
   );
   return [
     {

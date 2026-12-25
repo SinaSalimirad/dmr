@@ -16,7 +16,7 @@ const layout = "grid gap-4 lg:grid-cols-[minmax(0,13fr)_minmax(340px,7fr)]";
 export function Dashboard() {
   const [date] = useReportDate();
   const query = useEquipment(date);
-  // Hydraulics includes the pit snapshots read in the same transaction.
+  // Hydraulics includes the pit readings read in the same transaction.
   const failed = query.isError || query.isPaused;
   const noWell = query.error?.message === "Well not found.";
   const mud = useMudPits(failed && !noWell ? date : "");
@@ -53,7 +53,7 @@ export function Dashboard() {
             well={source.well}
             unavailable={failed}
             data={{
-              snapshot: day?.snapshot ?? null,
+              snapshot: day?.inputs ?? null,
               report: day?.report ?? null,
               rows: source.rows,
             }}

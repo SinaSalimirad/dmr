@@ -66,7 +66,7 @@ export function Inputs({ editor: e }: { editor: OperatingEditor }) {
         <h2 className={title}>Operating inputs</h2>
         {e.dirty && (
           <span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">
-            Unsaved preview · Save or discard before syncing
+            Unsaved preview
           </span>
         )}
       </header>

@@ -18,6 +18,7 @@ export type Panel = { id?: string; remove?: boolean } & (
   | { kind: "pit"; systemId?: string }
 );
 export type System = MudData["systems"][number];
+export type SystemFields = Pick<System, "id" | "name" | "type">;
 export type Pit = MudData["pits"][number];
 type Snapshot = MudData["rows"][number];
 type Daily = Extract<MudChange, { action: "daily" }>;
@@ -64,7 +65,13 @@ export function includePit(data: MudData, rows: Reading[], added: Reading) {
   byId.set(added.id, added);
   return data.pits.flatMap((p) => byId.get(p.id) ?? []);
 }
-export function effectiveSystem(row: Reading, system: System) {
+export function newSystem(systems: System[]): SystemFields {
+  const names = new Set(systems.map((s) => s.name));
+  let name = "Untitled";
+  for (let n = 2; names.has(name); n++) name = `Untitled ${n}`;
+  return { id: crypto.randomUUID(), name, type: "water_based" };
+}
+export function effectiveSystem(row: Reading, system: SystemFields) {
   const old = row.old;
   return old?.mud_system_id === system.id
     ? {
@@ -243,7 +250,7 @@ export function isConflict(status: number, message: string) {
 export const unassigned = "unassigned";
 export function groupReadings(
   rows: Reading[],
-  systems: System[],
+  systems: SystemFields[],
   details: ReturnType<typeof inspect>[],
 ) {
   const members = new Map<string, number[]>();
@@ -253,13 +260,13 @@ export function groupReadings(
     indices.push(index);
     members.set(id, indices);
   });
-  const parents: (System | null)[] = [...systems];
-  parents.push(null);
+  const parents: (SystemFields | null)[] = [...systems];
+  if (members.has(unassigned)) parents.push(null);
   return parents.map((system) => {
     const id = system?.id ?? unassigned;
     const indices = members.get(id) ?? [];
     // One system ID can have multiple saved labels after configuration edits.
-    const labels = new Map<string, System>();
+    const labels = new Map<string, SystemFields>();
     if (system) {
       for (const index of indices) {
         const saved = effectiveSystem(rows[index], system);

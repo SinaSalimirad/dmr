@@ -32,60 +32,40 @@ export function workspace(
     const current = await repo.inputs(tx, id, date);
     const revisionOf = (inputs: typeof current) =>
       sha256(JSON.stringify([id, date, inputs, geometry, rows]));
-    const initialInputs: HydraulicInputs = {
-      sections: geometry,
-      bha: [],
-      pumps: [],
-      operating: emptyOperating,
-    };
-    let inputs = current;
+    const inputs: Omit<HydraulicInputs, "sections"> = current
+      ? { ...current }
+      : { bha: [], pumps: [], operating: emptyOperating };
     if (request) {
       if (request.revision !== revisionOf(current))
         throw new RevisionConflict();
       const c = request.change;
-      if (c.area === "initialize") {
-        if (current) throw new RevisionConflict();
-        inputs = c.source ? await repo.inputs(tx, id, c.source) : initialInputs;
-        if (!inputs)
-          throw new InvalidInputs("Source date has no hydraulic inputs.");
-      } else if (c.area === "bha") {
-        inputs = {
-          ...(current ?? initialInputs),
-          bha: c.rows.map((r) => valid(validateBha(r))),
-        };
-      } else {
-        if (!current) throw new InvalidInputs("Initialize this date first.");
-        switch (c.area) {
-          case "geometry":
-            inputs = { ...current, sections: geometry };
-            break;
-          case "pumps":
-            inputs = {
-              ...current,
-              pumps: c.rows.map((r) => valid(validatePump(r))),
-            };
-            break;
-          case "operating":
-            inputs = {
-              ...current,
-              operating: valid(validateOperating(c.value)),
-            };
-        }
+      switch (c.area) {
+        case "bha":
+          inputs.bha = c.rows.map((r) => valid(validateBha(r)));
+          break;
+        case "pumps":
+          inputs.pumps = c.rows.map((r) => valid(validatePump(r)));
+          break;
+        case "operating":
+          inputs.operating = valid(validateOperating(c.value));
+          break;
+        case "geometry":
+          throw new InvalidInputs("Geometry is read directly from Wellbore.");
       }
       await repo.save(tx, id, date, inputs);
-      inputs = await repo.inputs(tx, id, date);
     }
-    const revision = revisionOf(inputs);
-    const snapshot = inputs ? { ...inputs, revision } : null;
+    const revision = revisionOf(
+      request ? await repo.inputs(tx, id, date) : current,
+    );
+    const values = { ...inputs, sections: geometry, revision };
     return {
       wellId: id,
       well: well.name,
       date,
       revision,
-      snapshot,
-      initialSnapshot: snapshot ? null : { ...initialInputs, revision },
+      inputs: values,
       rows,
-      report: snapshot ? calculateReport(snapshot, rows) : null,
+      report: calculateReport(values, rows),
     };
   });
 }

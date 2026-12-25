@@ -26,25 +26,22 @@ try {
       .returning();
     if (!created.length) return;
     const report_date = "2026-07-28";
-    const sections = await tx
-      .insert(wellbore)
-      .values([
-        {
-          well_id,
-          section_type: "surface_casing",
-          top_md: 0,
-          bottom_md: 600,
-          bore_diameter: 10,
-        },
-        {
-          well_id,
-          section_type: "open_hole",
-          top_md: 600,
-          bottom_md: 1000,
-          bore_diameter: 8,
-        },
-      ])
-      .returning();
+    await tx.insert(wellbore).values([
+      {
+        well_id,
+        section_type: "surface_casing",
+        top_md: 0,
+        bottom_md: 600,
+        bore_diameter: 10,
+      },
+      {
+        well_id,
+        section_type: "open_hole",
+        top_md: 600,
+        bottom_md: 1000,
+        bore_diameter: 8,
+      },
+    ]);
     const [system] = await tx
       .insert(mudSystem)
       .values({ well_id, name: "Demo brine", type: "brine" })
@@ -77,27 +74,6 @@ try {
       well_id,
       report_date,
       inputs: {
-        sections: sections.map(
-          ({
-            id,
-            section_type,
-            top_md,
-            bottom_md,
-            bore_diameter,
-            outer_diameter,
-            linear_weight,
-            grade,
-          }) => ({
-            id,
-            section_type,
-            top_md,
-            bottom_md,
-            bore_diameter,
-            outer_diameter,
-            linear_weight,
-            grade,
-          }),
-        ),
         operating: {
           surface_return_md: 0,
           total_depth: 1000,

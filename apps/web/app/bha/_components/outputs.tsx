@@ -50,9 +50,7 @@ export function Details({ e }: { e: Editor }) {
           {e.part && `· ${e.part.name}`}
         </h2>
         <span className="text-xs text-subtle">
-          {e.dirty || e.day.initialSnapshot
-            ? "Unsaved preview"
-            : "Daily snapshot"}
+          {e.dirty ? "Unsaved preview" : "Current assembly"}
         </span>
       </header>
       {e.tool && (

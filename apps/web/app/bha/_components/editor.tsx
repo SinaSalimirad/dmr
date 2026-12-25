@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 
 import { type BhaDay, useBhaEditor } from "../_hooks/use-bha-editor";
 import { Conversion } from "./conversion";
-import { CopyAssembly } from "./copy-assembly";
 import { Details, Summary } from "./outputs";
 import { AssemblySchematic } from "./schematic";
 import { Tables } from "./tables";
@@ -24,8 +23,7 @@ export function Editor({
     try {
       const response = await reload();
       const day = response.data;
-      const snapshot = day?.snapshot ?? day?.initialSnapshot;
-      if (response.isSuccess && day && snapshot) e.reset({ ...day, snapshot });
+      if (response.isSuccess && day) e.reset(day);
     } finally {
       e.setReloading(false);
     }
@@ -44,7 +42,6 @@ export function Editor({
         </div>
         <span className="text-subtle">{latest.well}</span>
       </header>
-      <CopyAssembly key={latest.date} editor={e} />
       <Summary data={e.result} />
       <div
         className="flex flex-wrap items-center gap-3 text-xs text-subtle empty:hidden"

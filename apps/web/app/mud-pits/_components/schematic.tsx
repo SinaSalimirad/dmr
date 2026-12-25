@@ -11,7 +11,7 @@ export function Tanks({ e }: { e: Editor }) {
         <h2 className={title}>Tank overview</h2>
         <span className="text-xs text-subtle">Capacity used</span>
       </header>
-      <div className="grid max-h-[49vh] overflow-auto border-t border-border scrollbar-none sm:grid-cols-2 min-[1300px]:grid-cols-1">
+      <div className="grid max-h-[49vh] overflow-auto border-t border-border scrollbar-none sm:grid-cols-2 min-[1151px]:grid-cols-1">
         {!e.current.length && (
           <p className="p-2 text-subtle">No pits in this report.</p>
         )}

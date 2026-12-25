@@ -55,7 +55,7 @@ export function WellboreWorkspace() {
   const current = displayRows.find((r) => r.id === active) ?? displayRows[0];
   const data = preview(
     displayRows,
-    day.data?.date === date ? day.data.snapshot : null,
+    day.data?.date === date ? day.data.inputs : null,
   );
   const errors = new Map([...data.errors, ...serverErrors]);
   const previous =

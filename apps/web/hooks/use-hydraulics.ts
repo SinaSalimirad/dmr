@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useActiveWell } from "@/providers/active-well";
 
-export async function loadEquipment(wellId: string, date: string) {
+async function loadEquipment(wellId: string, date: string) {
   const { data, error } = await api
     .wells({ wellId })
     .hydraulics.get({ query: { date } });

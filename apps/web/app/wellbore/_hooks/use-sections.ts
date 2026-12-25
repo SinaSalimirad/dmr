@@ -34,7 +34,7 @@ export async function readSections(wellId: string, signal: AbortSignal) {
         ? "Well not found. Select another well."
         : "Unable to load sections. Check the API connection.",
     );
-  return snapshot(data);
+  return parseSections(data);
 }
 
 export const sectionsQuery = (wellId: string) =>
@@ -43,7 +43,7 @@ export const sectionsQuery = (wellId: string) =>
     queryFn: ({ signal }) => readSections(wellId, signal),
   });
 
-function snapshot(
+function parseSections(
   rows: NonNullable<
     Awaited<ReturnType<ReturnType<typeof api.wells>["wellbore"]["get"]>>["data"]
   >,
@@ -127,7 +127,7 @@ export function useSaveSections() {
           );
         throw new Error("Could not save sections.");
       }
-      return snapshot(data);
+      return parseSections(data);
     },
     onError: (error) => {
       if (error instanceof SectionConflictError)

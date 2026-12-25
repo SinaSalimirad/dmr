@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import type { MudData } from "../_hooks/use-mud-pits";
 import { useMudReadings } from "../_hooks/use-mud-readings";
 import { Details } from "./details";
-import { Management } from "./management";
 import { Inventory, Summary } from "./overview";
 import { ReadingsTable } from "./readings-table";
 import { Tanks } from "./schematic";
@@ -19,13 +18,12 @@ export function MudPitsEditor({ data: latest }: { data: MudData }) {
     notice,
     dirty,
     discard,
-    manage,
     panel,
     mutation,
     conflict,
     busy,
   } = e;
-  const fresh = !dirty && !data.rows.length && rows.length > 0;
+  const fresh = (!dirty || !!e.system) && !data.rows.length && rows.length > 0;
   const errors = fresh
     ? 0
     : result.details.reduce(
@@ -82,13 +80,16 @@ export function MudPitsEditor({ data: latest }: { data: MudData }) {
       )}
       <div
         inert={busy}
-        className="grid min-w-0 grid-cols-1 items-start gap-5 min-[1300px]:grid-cols-[minmax(0,1fr)_minmax(325px,28%)]"
+        className="grid min-w-0 grid-cols-1 items-start gap-5 min-[1151px]:grid-cols-[minmax(0,72fr)_minmax(325px,28fr)]"
       >
-        <div className="grid min-w-0 grid-cols-1 gap-5 [&_[data-slot=table-container]]:scrollbar-none">
+        <div className="space-y-5 min-w-0">
           <ReadingsTable e={e} errors={errors} />
           <Details e={e} />
         </div>
-        <div className="grid min-w-0 grid-cols-1 gap-5">
+        <div
+          inert={!!panel || !!e.system}
+          className="grid min-w-0 grid-cols-1 gap-5"
+        >
           <Tanks e={e} />
           <Inventory inventory={result.inventory} />
         </div>
@@ -99,17 +100,6 @@ export function MudPitsEditor({ data: latest }: { data: MudData }) {
       >
         View Hydraulics ↗
       </Link>
-      {panel && (
-        <Management
-          key={JSON.stringify(panel)}
-          panel={panel}
-          data={data}
-          busy={busy}
-          show={manage}
-          save={mutation.mutate}
-          error={error}
-        />
-      )}
     </section>
   );
 }

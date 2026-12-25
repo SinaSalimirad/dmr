@@ -6,7 +6,7 @@ export { fmt, md, type Value } from "@/lib/engineering-format";
 import type { Day } from "@/hooks/use-hydraulics";
 
 export type Report = NonNullable<Day["report"]>;
-export type Snapshot = NonNullable<Day["snapshot"]>;
+export type Snapshot = Day["inputs"];
 export type Results = { report: Report; snapshot: Snapshot };
 export type Interval = ReturnType<typeof intervals>[number];
 export function intervals({ report, snapshot }: Results) {

@@ -1,5 +1,9 @@
 import { EditableCell } from "@/components/common/data-grid/editable-cell";
-import { heading } from "@/components/common/data-grid/editable-grid";
+import {
+  gridRowClass,
+  heading,
+} from "@/components/common/data-grid/editable-grid";
+import { label } from "@/components/common/data-grid/grid";
 import { checkbox } from "@/components/common/engineering-styles";
 import { cn } from "@/lib/utils";
 import type { Editor } from "../_hooks/use-mud-readings";
@@ -8,10 +12,13 @@ import {
   effectiveSystem,
   fmt,
   type Group,
+  type Panel,
   pasteReadings,
   update,
 } from "../_lib/readings";
-import { Fill, Routing, Status, SystemSelect } from "./cells";
+import { Fill, Routing, SystemSelect } from "./cells";
+
+import { ConfigurationRow } from "./management";
 
 const headings = [
   { id: "name", label: "Pit name", unit: "" },
@@ -21,18 +28,16 @@ const headings = [
 ];
 export function InventoryColumns() {
   return (
-    <colgroup>
-      <col className="w-10" />
-      <col className="w-9" />
-      <col className="w-10" />
-      <col />
+    <>
+      <col className="w-8" />
+      <col className="w-36" />
+      <col className="w-32" />
       <col className="w-28" />
-      <col />
-      <col span={3} className="w-21" />
+      <col span={3} />
       <col className="w-28" />
-      <col className="w-20" />
-      <col className="w-20" />
-    </colgroup>
+      <col className="w-16" />
+      <col />
+    </>
   );
 }
 export function AssignedPits({
@@ -40,10 +45,12 @@ export function AssignedPits({
   group,
   visible,
   parentIndex,
+  adding,
 }: {
   e: Editor;
   group: Group;
   parentIndex: number;
+  adding: Panel | null;
   visible: Editor["rows"];
 }) {
   const {
@@ -59,20 +66,19 @@ export function AssignedPits({
       aria-label={`Assigned pits of ${group.name}`}
       className="w-full table-fixed border-separate border-spacing-0"
     >
-      <InventoryColumns />
+      <colgroup>
+        <col className="w-10" />
+        <col className="w-9" />
+        <InventoryColumns />
+      </colgroup>
       <thead className="sticky top-[82px] z-2 bg-workspace">
         <tr>
-          <th
-            colSpan={3}
-            className={cn(heading, "h-10")}
-            aria-label="Pit number"
-          />
+          <th colSpan={3} className={heading} aria-label="Pit number" />
           {headings.map((h) => (
             <th
               key={h.id}
               className={cn(
                 heading,
-                "h-10 bg-workspace/80",
                 h.id === "name" && "pl-2 text-left",
                 ["status", "fill"].includes(h.id) && "border-l",
               )}
@@ -89,6 +95,15 @@ export function AssignedPits({
         {group.indices.map((index, childIndex) => {
           const number = `${parentIndex + 1}.${childIndex + 1}`;
           const row = rows[index];
+          if (e.panel?.kind === "pit" && e.panel.id === row.id)
+            return (
+              <ConfigurationRow
+                key={row.id}
+                panel={e.panel}
+                e={e}
+                number={number}
+              />
+            );
           const { errors, level } = e.result.details[index];
           const options = systems.map((s) => {
             const saved = effectiveSystem(row, s);
@@ -104,17 +119,12 @@ export function AssignedPits({
           return (
             <tr
               key={row.id}
+              inert={!!e.panel || !!e.system}
               onPointerDown={select}
               data-selected={selected}
-              className={cn(
-                "relative h-10 text-center text-[13px] [&>td]:border-b [&>td]:border-border",
-                selected
-                  ? "bg-actual-surface"
-                  : "bg-workspace hover:bg-muted/50",
-              )}
+              className={cn(gridRowClass(selected), "text-center")}
             >
-              <td />
-              <td className="text-xs font-medium text-subtle tabular-nums">
+              <td className={selected ? "text-primary" : "text-subtle"}>
                 {number}
               </td>
               <td>
@@ -127,11 +137,13 @@ export function AssignedPits({
                   onChange={() => (selected ? e.select(undefined) : select())}
                 />
               </td>
+              <td />
               <td className="pl-2 text-left">
                 <button
                   type="button"
                   aria-pressed={selected}
-                  className="block w-full truncate text-left font-medium"
+                  className="block w-full truncate text-left"
+                  onDoubleClick={() => e.manage({ kind: "pit", id: row.id })}
                   title={row.name}
                   onClick={select}
                 >
@@ -164,15 +176,13 @@ export function AssignedPits({
                     editing={editing}
                     change={change}
                     display={
-                      key === "status" ? (
-                        <Status status={row.status} />
-                      ) : key === "capacity" ? (
-                        fmt(row.capacity, 4)
-                      ) : key === "in_loop" ? (
-                        "Off"
-                      ) : (
-                        String(row[key] ?? "—")
-                      )
+                      key === "status"
+                        ? label(row.status)
+                        : key === "capacity"
+                          ? fmt(row.capacity, 4)
+                          : key === "in_loop"
+                            ? "Off"
+                            : String(row[key] ?? "—")
                     }
                     copyValue={
                       key === "system"
@@ -211,7 +221,9 @@ export function AssignedPits({
                             )
                           : undefined
                     }
-                    error={dirty || row.old ? errors[key] : undefined}
+                    error={
+                      (dirty && !e.system) || row.old ? errors[key] : undefined
+                    }
                     paste={(text) => {
                       try {
                         const pasted = pasteReadings(
@@ -237,10 +249,17 @@ export function AssignedPits({
               <td className="border-l bg-planned/4">
                 <Fill row={e.current[index]} level={level} />
               </td>
-              <td className="bg-planned/4 text-primary">{fmt(level?.free)}</td>
+              <td className="bg-planned/4">{fmt(level?.free)}</td>
             </tr>
           );
         })}
+        {adding && (
+          <ConfigurationRow
+            panel={adding}
+            e={e}
+            number={`${parentIndex + 1}.${group.indices.length + 1}`}
+          />
+        )}
       </tbody>
     </table>
   );

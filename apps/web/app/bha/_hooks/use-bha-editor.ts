@@ -18,7 +18,7 @@ import {
   toolColumns,
 } from "../_lib/assembly";
 
-export type BhaDay = Day & { snapshot: NonNullable<Day["snapshot"]> };
+export type BhaDay = Day;
 type Draft = { day: BhaDay; rows: BhaDraft[] };
 // Retain the original revision when navigating away from a dirty date.
 const drafts = new Map<string, Draft>();
@@ -34,7 +34,7 @@ export function useBhaEditor(latest: BhaDay) {
   const key = JSON.stringify([latest.wellId, latest.date]);
   const [day, setDay] = useState(() => drafts.get(key)?.day ?? latest);
   const [rows, setRows] = useState<BhaDraft[]>(
-    () => drafts.get(key)?.rows ?? day.snapshot.bha,
+    () => drafts.get(key)?.rows ?? day.inputs.bha,
   );
   const [live, setLive] = useState<BhaDraft[]>();
   const [stack] = useState(() => history<BhaDraft[]>());
@@ -45,10 +45,10 @@ export function useBhaEditor(latest: BhaDay) {
   const [reloading, setReloading] = useState(false);
   const busy = mutation.isPending || reloading;
   const committed = useMemo(
-    () => preview(rows, day.snapshot, day.rows),
+    () => preview(rows, day.inputs, day.rows),
     [rows, day],
   );
-  const result = live ? preview(live, day.snapshot, day.rows) : committed;
+  const result = live ? preview(live, day.inputs, day.rows) : committed;
 
   // Tie feedback to the fields that failed Save, even when rows are reordered.
   const [failedFields, setFailedFields] = useState<Map<string, Set<string>>>();
@@ -99,7 +99,7 @@ export function useBhaEditor(latest: BhaDay) {
     activate(parent.id, id === parent.id ? undefined : id);
     requestAnimationFrame(() => focusCell(id));
   }
-  const dirty = changed(live ?? rows, day.snapshot.bha);
+  const dirty = changed(live ?? rows, day.inputs.bha);
   const conflict =
     !mutation.isPending &&
     hasConflict(day.revision, latest.revision, mutation.error);
@@ -109,7 +109,7 @@ export function useBhaEditor(latest: BhaDay) {
     drafts.delete(key);
     setFailedFields(undefined);
     setDay(next);
-    setRows(next.snapshot.bha);
+    setRows(next.inputs.bha);
     setLive(undefined);
     stack.clear();
     mutation.reset();
@@ -121,7 +121,7 @@ export function useBhaEditor(latest: BhaDay) {
     if (!next.some((t) => t.id === active)) select(next[0]?.id);
     if (!conflict) mutation.reset();
     setRows(next);
-    if (!changed(next, day.snapshot.bha)) {
+    if (!changed(next, day.inputs.bha)) {
       drafts.delete(key);
       setFailedFields(undefined);
     } else drafts.set(key, { day, rows: next });
@@ -189,8 +189,7 @@ export function useBhaEditor(latest: BhaDay) {
         area: "bha",
         rows: result.bha,
       });
-      if (!next.snapshot) return false;
-      reset({ ...next, snapshot: next.snapshot });
+      reset(next);
       message("Changes saved.");
       return true;
     } catch {

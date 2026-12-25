@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { useEquipment } from "@/hooks/use-hydraulics";
 import { useReportDate } from "@/hooks/use-report-date";
 import { reportDate } from "@/lib/report-date";
-import { Initialize } from "./initialize";
 import { ResultsView } from "./results";
 
 export function HydraulicsWorkspace() {
@@ -47,14 +46,12 @@ export function HydraulicsWorkspace() {
           </p>
         ) : !day ? (
           <LoadingWorkspace />
-        ) : day.report && day.snapshot ? (
+        ) : (
           <ResultsView
             key={day.date + day.wellId}
             report={day.report}
-            snapshot={day.snapshot}
+            snapshot={day.inputs}
           />
-        ) : (
-          <Initialize key={day.date} day={day} />
         )}
       </div>
     </div>

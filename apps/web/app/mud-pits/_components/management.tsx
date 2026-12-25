@@ -1,19 +1,10 @@
-import { type MudChange, mudChange } from "@dmr/validations/mud";
+import { mudChange } from "@dmr/validations/mud";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
-import type { MudData } from "../_hooks/use-mud-pits";
-import { decimal, type Panel, types } from "../_lib/readings";
-import { field } from "./styles";
+import type { Editor } from "../_hooks/use-mud-readings";
+import { decimal, type Panel } from "../_lib/readings";
 export function ConfigurationButtons({
   kind,
   item,
@@ -53,21 +44,27 @@ export function ConfigurationButtons({
     </>
   );
 }
-export function Management({
+const cellInput =
+  "h-10 w-full min-w-0 bg-transparent px-2 text-[13px] outline-none focus:bg-background focus:outline-2 focus:-outline-offset-2 focus:outline-primary";
+export function ConfigurationRow({
   panel,
-  data,
-  busy,
-  show,
-  save,
-  error,
+  e,
+  number,
 }: {
   panel: Panel;
-  data: MudData;
-  busy: boolean;
-  show: (v: Panel | null) => void;
-  save: (v: MudChange) => void;
-  error?: string;
+  e: Editor;
+  number: string;
 }) {
+  const { data, busy, mutation, manage } = e;
+  const formId = useId();
+  const first = useRef<HTMLInputElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const control = first.current ?? cancel.current;
+    control?.focus({ preventScroll: true });
+    control?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    first.current?.select();
+  }, []);
   const [problem, setProblem] = useState("");
   const pit = panel.kind === "pit";
   const { id, remove } = panel;
@@ -79,161 +76,144 @@ export function Management({
       : undefined;
   const item = pit ? tank : system;
   const noun = pit ? "pit" : "system";
-  const title = `${remove ? "Delete" : id ? "Edit" : "Add"} ${noun}`;
+
   const form = useForm({
     defaultValues: {
       name: item?.name ?? "",
       capacity: String(tank?.capacity ?? ""),
-      type: String(system?.type ?? ""),
     },
     onSubmit: ({ value }) => {
-      if (busy) return;
+      if (busy || e.conflict) return;
       if (remove && id) {
-        save({ action: pit ? "removePit" : "removeSystem", id });
+        mutation.mutate({ action: pit ? "removePit" : "removeSystem", id });
         return;
       }
 
+      if (!pit) return;
       const name = value.name.trim();
       if (!name) return setProblem("Enter a name.");
-      if (
-        (pit ? data.pits : data.systems).some(
-          (p) => p.id !== id && p.name === name,
-        )
-      )
+      if (data.pits.some((p) => p.id !== id && p.name === name))
         return setProblem("This name already exists.");
-      const parsed = mudChange.safeParse(
-        pit
-          ? {
-              action: "pit",
-              id,
-              name,
-              capacity: decimal(value.capacity),
-            }
-          : { action: "system", id, name, type: value.type },
-      );
+      const parsed = mudChange.safeParse({
+        action: "pit",
+        id,
+        name,
+        capacity: decimal(value.capacity),
+      });
       if (!parsed.success)
         return setProblem(
-          pit
-            ? "Enter a positive capacity below 1,000,000 bbl with up to 4 decimals."
-            : "Check the system name and type.",
+          "Enter a positive capacity below 1,000,000 bbl with up to 4 decimals.",
         );
       setProblem("");
-      save(parsed.data);
+      mutation.mutate(parsed.data);
     },
   });
   const values = useStore(form.store, (state) => state.values);
+  const error = problem || mutation.error?.message;
+  const hint = remove
+    ? `Delete ${noun} “${item?.name}” from this well? Historical references prevent deletion.`
+    : id
+      ? "Well configuration only. Saved readings keep their original values."
+      : `Saves the tank now. Save readings to record ${parent?.name ?? "Unassigned / Other"} for ${data.date}.`;
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) show(null);
+    <tr
+      className="bg-actual-surface text-[13px] [&>td]:border-b [&>td]:border-border"
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          manage(null);
+        }
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          event.key.toLowerCase() === "s"
+        ) {
+          event.preventDefault();
+          if (!remove) form.handleSubmit();
+        }
       }}
     >
-      <DialogContent
-        data-theme="engineering"
-        className={cn(
-          "max-h-[90vh] overflow-auto bg-background text-foreground",
-          pit ? "sm:max-w-[510px]" : "sm:max-w-[720px]",
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {remove
-              ? `Delete ${item?.name}? Historical records cannot be deleted here.`
-              : pit && !id
-                ? `Save the physical tank for this well and add it to the ${data.date} draft under ${parent?.name ?? "Unassigned / Other"}. Use Save readings to persist the daily entry.`
-                : pit
-                  ? "Configure the physical tank for this well."
-                  : "Manage drilling fluid systems for the current well."}
-          </DialogDescription>
-        </DialogHeader>
+      <td colSpan={3} className="h-12 px-2 text-center text-xs text-primary">
+        {number}
+      </td>
+      {pit && !remove && (
+        <>
+          <td>
+            <input
+              ref={first}
+              form={formId}
+              className={cellInput}
+              aria-label="Pit name"
+              placeholder="Pit name"
+              required
+              maxLength={128}
+              value={values.name}
+              onChange={(event) =>
+                form.setFieldValue("name", event.target.value)
+              }
+            />
+          </td>
+          <td
+            colSpan={2}
+            className="border-l px-2 text-center text-xs text-subtle"
+          >
+            Physical tank
+          </td>
+          <td className="border-l">
+            <input
+              form={formId}
+              className={`${cellInput} text-center`}
+              aria-label="Capacity (bbl)"
+              placeholder="Capacity"
+              inputMode="decimal"
+              required
+              value={values.capacity}
+              onChange={(event) =>
+                form.setFieldValue("capacity", event.target.value)
+              }
+            />
+          </td>
+        </>
+      )}
+      <td colSpan={remove ? 9 : 5} className="border-l px-2 py-1">
         <form
-          className="space-y-5"
-          onSubmit={(e) => {
-            e.preventDefault();
+          id={formId}
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
             form.handleSubmit();
           }}
         >
-          {!remove && (
-            <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-              <label className="space-y-2 font-medium">
-                {pit ? "Pit" : "System"} name
-                <input
-                  className={field}
-                  required
-                  maxLength={128}
-                  name="name"
-                  value={values.name}
-                  onChange={(e) => form.setFieldValue("name", e.target.value)}
-                />
-              </label>
-              {pit ? (
-                <label className="space-y-2 font-medium">
-                  Capacity (bbl)
-                  <input
-                    className={field}
-                    name="capacity"
-                    required
-                    inputMode="decimal"
-                    value={values.capacity}
-                    onChange={(e) =>
-                      form.setFieldValue("capacity", e.target.value)
-                    }
-                  />
-                </label>
-              ) : (
-                <label className="space-y-2 font-medium">
-                  System type
-                  <select
-                    className={field}
-                    name="type"
-                    required
-                    value={values.type}
-                    onChange={(e) => form.setFieldValue("type", e.target.value)}
-                  >
-                    <option value="">Choose type</option>
-                    {Object.entries(types).map(([v, t]) => (
-                      <option key={v} value={v}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </fieldset>
-          )}
-          {id && !remove && (
-            <p className="text-xs text-subtle">
-              {pit
-                ? "Changes to pit configuration do not modify previously saved daily readings."
-                : "Saved readings retain their original system name and type."}
-            </p>
-          )}
-          {(problem || error) && (
-            <p role="alert" className="text-destructive">
-              {problem || error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              disabled={busy}
-              variant="outline"
-              onClick={() => show(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={busy}
-              type="submit"
-              variant={remove ? "destructive" : "default"}
-            >
-              {busy ? "Saving…" : remove ? `Delete ${noun}` : `Save ${noun}`}
-            </Button>
-          </div>
+          <span
+            role={error ? "alert" : undefined}
+            className={
+              error
+                ? "flex-1 text-xs text-destructive wrap-anywhere"
+                : "flex-1 text-xs text-subtle wrap-anywhere"
+            }
+          >
+            {error || hint}
+          </span>
+          <Button
+            ref={cancel}
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => manage(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            size="xs"
+            variant={remove ? "destructive" : "default"}
+            disabled={busy || e.conflict}
+          >
+            {busy ? "Saving…" : remove ? `Delete ${noun}` : `Save ${noun}`}
+          </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </td>
+    </tr>
   );
 }

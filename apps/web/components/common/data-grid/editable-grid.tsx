@@ -22,6 +22,49 @@ import {
 export const heading =
   "relative h-12 border-b border-border bg-workspace p-1 text-center text-xs font-semibold text-foreground";
 export const groupHeading = cn(heading, "h-[34px] border-l");
+export const gridCard = cn(
+  card,
+  "[&_[data-slot=table-container]]:max-h-[49vh] [&_[data-slot=table-container]]:scroll-pt-[90px]",
+);
+export function gridRowClass(selected: boolean) {
+  return cn(
+    "relative [&>td]:h-12 [&>td]:border-b [&>td]:border-border",
+    selected ? "bg-actual-surface" : "bg-background hover:bg-workspace",
+  );
+}
+
+export function GridTable({
+  label,
+  widths,
+  groups,
+  headings,
+  children,
+}: {
+  label: string;
+  widths: ReactNode;
+  groups: ReactNode;
+  headings: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Table
+      aria-label={label}
+      className="min-w-[890px] text-[13px] table-fixed border-separate border-spacing-0"
+    >
+      <colgroup>
+        <col className="w-10" />
+        <col className="w-9" />
+        {widths}
+      </colgroup>
+      <TableHeader className="sticky top-0 z-3">
+        <TableRow>{groups}</TableRow>
+        <TableRow>{headings}</TableRow>
+      </TableHeader>
+      {children}
+    </Table>
+  );
+}
+
 export function GridHeader({
   title,
   children,
@@ -233,12 +276,7 @@ export function EditableGrid<T extends { id: string }>({
   }
   const model = table.getRowModel();
   return (
-    <article
-      className={cn(
-        card,
-        "[&_[data-slot=table-container]]:max-h-[49vh] [&_[data-slot=table-container]]:scroll-pt-[90px]",
-      )}
-    >
+    <article className={gridCard}>
       <GridHeader
         title={title}
         busy={busy}
@@ -286,17 +324,11 @@ export function EditableGrid<T extends { id: string }>({
           dragRecorded.current = true;
         }}
       >
-        <Table
-          aria-label={label}
-          className="min-w-[890px] text-[13px] table-fixed border-separate border-spacing-0"
-        >
-          <colgroup>
-            <col className="w-10" />
-            <col className="w-9" />
-            {widths}
-          </colgroup>
-          <TableHeader className="sticky top-0 z-3">
-            <TableRow>
+        <GridTable
+          label={label}
+          widths={widths}
+          groups={
+            <>
               <TableHead
                 className={heading}
                 rowSpan={2}
@@ -322,9 +354,10 @@ export function EditableGrid<T extends { id: string }>({
                 />
               </TableHead>
               {groups}
-            </TableRow>
-            <TableRow>{headings}</TableRow>
-          </TableHeader>
+            </>
+          }
+          headings={headings}
+        >
           {model.rows.map((r) => (
             <GridRow
               key={r.id}
@@ -353,7 +386,7 @@ export function EditableGrid<T extends { id: string }>({
               {children(r.index)}
             </GridRow>
           ))}
-        </Table>
+        </GridTable>
       </Reorder.Group>
       {!rows.length && <p className="px-5 pt-4 text-subtle">{empty}</p>}
       <button
@@ -414,10 +447,7 @@ function GridRow({
       className="relative"
     >
       <tr
-        className={cn(
-          "relative [&>td]:h-12 [&>td]:border-b [&>td]:border-border",
-          selected ? "bg-actual-surface" : "bg-background hover:bg-workspace",
-        )}
+        className={gridRowClass(selected)}
         data-selected={selected}
         onPointerDown={activate}
       >
